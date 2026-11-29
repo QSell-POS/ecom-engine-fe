@@ -7,13 +7,17 @@ const config = {
   revenue: { label: "Revenue", color: "var(--chart-1)" },
 } satisfies ChartConfig;
 
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+function makeMoney(currency: string) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
+}
 
 // Single series: past months recede in a neutral step, the current month
 // carries the accent. The table below is the non-visual equivalent.
-export function RevenueChart({ data }: { data: { month: string; revenue: number }[] }) {
+export function RevenueChart({ data, currency }: { data: { month: string; revenue: number }[]; currency: string }) {
   const lastIndex = data.length - 1;
+  const money = makeMoney(currency);
 
   return (
     <>
@@ -24,9 +28,9 @@ export function RevenueChart({ data }: { data: { month: string; revenue: number 
           <YAxis
             tickLine={false}
             axisLine={false}
-            width={44}
+            width={56}
             tickMargin={4}
-            tickFormatter={(value: number) => `$${compact.format(value)}`}
+            tickFormatter={(value: number) => compact.format(value)}
           />
           <ChartTooltip
             cursor={{ fill: "var(--muted)", opacity: 0.6 }}
