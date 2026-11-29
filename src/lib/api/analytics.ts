@@ -29,5 +29,5 @@ export type DashboardData = {
 };
 
 export async function fetchDashboard(): Promise<DashboardData> {
-  return apiClient<DashboardData>("/admin/analytics/dashboard");
+  return apiClient<DashboardData>("/admin/analytics/dashboard", { auth: "owner", revalidate: 0 });
 }

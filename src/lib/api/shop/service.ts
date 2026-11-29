@@ -38,15 +38,17 @@ export async function clearCart() {
   return apiClient<ShopCart>("/cart", { method: "DELETE", auth: "customer" });
 }
 
-// Orders.
+// Orders. revalidate: 60 so a stale cache never persists beyond 60 s even if
+// the admin's tag invalidation somehow misses; the admin action also calls
+// updateTag(SHOP_ORDERS_TAG) / updateTag(shopOrderTag(id)) on every status change.
 export async function getShopOrders(params?: ListParams): Promise<ListResponse<Order>> {
   // limit is capped at 50 here, tighter than elsewhere.
-  return apiList<Order>(`/orders${buildQuery(params)}`, { auth: "customer", tags: [SHOP_ORDERS_TAG], revalidate: false });
+  return apiList<Order>(`/orders${buildQuery(params)}`, { auth: "customer", tags: [SHOP_ORDERS_TAG], revalidate: 60 });
 }
 
 export async function getShopOrder(id: string) {
   // 404 when the order belongs to another customer.
-  return apiClient<Order>(`/orders/${id}`, { auth: "customer", tags: [shopOrderTag(id)], revalidate: false, allow404: true });
+  return apiClient<Order>(`/orders/${id}`, { auth: "customer", tags: [shopOrderTag(id)], revalidate: 60, allow404: true });
 }
 
 /**

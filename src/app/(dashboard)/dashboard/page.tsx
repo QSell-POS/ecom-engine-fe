@@ -195,7 +195,7 @@ const EMPTY_DASHBOARD: DashboardData = {
 export default async function DashboardPage() {
   const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
   const [data, profile] = await Promise.all([
-    fetchDashboard().catch(() => EMPTY_DASHBOARD),
+    fetchDashboard().catch((err) => { console.error("[dashboard] analytics fetch failed:", err); return EMPTY_DASHBOARD; }),
     getStoreProfile().catch(() => null),
   ]);
   const currency = profile?.currency || DEFAULT_CURRENCY;
