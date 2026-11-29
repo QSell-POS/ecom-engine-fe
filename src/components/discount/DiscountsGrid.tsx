@@ -2,11 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, CircleSlash, Pencil, TicketPercent } from "lucide-react";
+import { CircleCheck, CircleSlash, Pencil, Trash2, TicketPercent } from "lucide-react";
 import { DataGrid, DetailFields, DetailSection, type ActionOutcome, type BulkAction, type RowAction } from "@/components/data-grid";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { StatusLabel } from "@/components/common/StatusLabel";
-import { updateDiscountAction } from "@/lib/api/discount/action";
+import { deleteDiscountAction, updateDiscountAction } from "@/lib/api/discount/action";
 import { discountColumns, discountStates } from "@/lib/api/discount/grid";
 import { DISCOUNT_SCOPE_LABELS, DISCOUNT_TYPE_LABELS, discountState, type Discount } from "@/lib/api/discount/types";
 import { clientSource } from "@/lib/data-grid";
@@ -91,7 +91,6 @@ export function DiscountsGrid({ discounts, lists }: { discounts: Discount[]; lis
   const [editing, setEditing] = useState<Discount | null>(null);
   const source = useMemo(() => clientSource(discounts), [discounts]);
 
-  // There is no DELETE for discounts, so retiring a code is isActive: false.
   const setActive = (discount: Discount, isActive: boolean) => updateDiscountAction({ id: discount.id, isActive });
 
   const rowActions: RowAction<Discount>[] = [
@@ -111,6 +110,19 @@ export function DiscountsGrid({ discounts, lists }: { discounts: Discount[]; lis
       hidden: (discount) => discount.isActive !== false,
       optimistic: () => ({ isActive: true }),
       run: (discount) => settle([setActive(discount, true)], `${discount.code} enabled`),
+    },
+    {
+      id: "delete", permission: "discounts:manage",
+      label: "Delete",
+      icon: Trash2,
+      tone: "destructive",
+      confirm: (discount) => ({ title: "Delete discount", description: `Delete "${discount.code}"? This cannot be undone.` }),
+      optimistic: "remove",
+      run: async (discount) => {
+        const result = await deleteDiscountAction({ id: discount.id });
+        if (!result?.data) return { ok: false, error: result?.serverError ?? "Delete failed" };
+        return { ok: true, message: `${discount.code} deleted` };
+      },
     },
   ];
 

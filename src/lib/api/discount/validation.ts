@@ -57,6 +57,8 @@ export const UpdateDiscountSchema = z.object({
   id: z.string().min(1, "Discount id is required"),
   name: z.string().min(2, "Give the offer a name").optional(),
   description: optionalText,
+  type: z.enum(DISCOUNT_TYPES).optional(),
+  discountValue: z.coerce.number().min(0.01, "Must be more than zero").max(99999999).optional(),
   startsAt: optionalDate,
   endsAt: optionalDate,
   isActive: z.boolean().optional(),
@@ -64,4 +66,8 @@ export const UpdateDiscountSchema = z.object({
   maxUsesPerCustomer: optionalCount,
   scope: z.enum(DISCOUNT_SCOPES).optional(),
   targetIds: z.array(z.string().uuid()).optional(),
+});
+
+export const DeleteDiscountSchema = z.object({
+  id: z.string().min(1, "Discount id is required"),
 });

@@ -18,10 +18,10 @@ export async function createDiscount(data: CreateDiscountPayload) {
   return apiClient<Discount>("/admin/discounts", { method: "POST", body: data, auth: "owner" });
 }
 
-/**
- * There is no DELETE for discounts: retire a code with `isActive: false` so
- * its redemption history stays intact.
- */
 export async function updateDiscount(id: string, data: UpdateDiscountPayload) {
   return apiClient<Discount>(`/admin/discounts/${id}`, { method: "PUT", body: data, auth: "owner" });
+}
+
+export async function deleteDiscount(id: string) {
+  return apiClient<null>(`/admin/discounts/${id}`, { method: "DELETE", auth: "owner" });
 }

@@ -274,6 +274,8 @@ export function DiscountFormDialog({
             id: discount.id,
             name: values.name,
             description: values.description,
+            type: values.type,
+            discountValue: values.discountValue,
             startsAt: values.startsAt,
             endsAt: values.endsAt,
             isActive: values.isActive,

@@ -1,7 +1,7 @@
 import "server-only";
 import { apiClient, apiList } from "@/lib/api/client";
 import { buildQuery, type ListParams, type ListResponse } from "@/lib/api/shared/types";
-import type { AdjustStockPayload, BulkReceivePayload, BulkReservePayload, MoveStockPayload, ReceiveStockPayload } from "./dto";
+import type { AdjustStockPayload, BulkAdjustPayload, BulkReceivePayload, BulkReservePayload, MoveStockPayload, ReceiveStockPayload } from "./dto";
 import type { InventoryBatch, InventoryItem, InventoryTransaction } from "./types";
 import { INVENTORY_TAG, inventoryBatchesTag, inventoryTag, inventoryTransactionsTag } from "./constants";
 
@@ -47,6 +47,10 @@ export const fulfillStock = (productId: string, data: MoveStockPayload) => movem
 /** One request for a whole delivery. */
 export async function receiveStockBulk(data: BulkReceivePayload) {
   return apiClient<InventoryItem[]>("/admin/inventory/receive-bulk", { method: "POST", body: data, auth: "owner" });
+}
+
+export async function adjustStockBulk(data: BulkAdjustPayload) {
+  return apiClient<InventoryItem[]>("/admin/inventory/adjust-bulk", { method: "POST", body: data, auth: "owner" });
 }
 
 export async function reserveStockBulk(data: BulkReservePayload) {

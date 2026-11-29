@@ -43,6 +43,19 @@ export const MoveStockSchema = ProductIdSchema.extend({
   referenceType: optionalText,
 });
 
+export const BulkAdjustSchema = z.object({
+  type: z.enum(ADJUSTMENT_TYPES),
+  note: optionalText,
+  items: z
+    .array(
+      z.object({
+        productId: z.uuid("Product is required"),
+        quantity: z.coerce.number().int().min(0, "Cannot be negative"),
+      }),
+    )
+    .min(1, "Add at least one product"),
+});
+
 export const BulkReceiveSchema = z.object({
   items: z.array(ReceiveStockSchema).min(1, "Add at least one product"),
 });

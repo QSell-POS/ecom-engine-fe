@@ -38,6 +38,12 @@ export type BulkReceivePayload = {
   items: (ReceiveStockPayload & { productId: string })[];
 };
 
+export type BulkAdjustPayload = {
+  type: AdjustmentType;
+  note?: string;
+  items: { productId: string; quantity: number }[];
+};
+
 /** All-or-nothing: if one line lacks stock the whole call 409s. */
 export type BulkReservePayload = {
   /** Required, at the top level rather than per item. */
