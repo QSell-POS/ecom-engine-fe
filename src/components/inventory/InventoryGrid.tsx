@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Boxes, PackagePlus, Scale } from "lucide-react";
+import { Boxes, ChevronDown, PackagePlus, Scale } from "lucide-react";
 import { DataGrid, DetailFields, DetailSection, DetailStats, type BulkAction, type RowAction } from "@/components/data-grid";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { StatusLabel } from "@/components/common/StatusLabel";
 import { inventoryColumns, stockStates } from "@/lib/api/inventory/grid";
@@ -80,6 +82,26 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
 
   return (
     <>
+      <div className="mb-4 flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Select rows to update individual items, or use bulk update for all.
+        </p>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm">
+              <Boxes /> Bulk update <ChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setBulkActive({ items, mode: "receive" })}>
+              <PackagePlus /> Receive stock
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setBulkActive({ items, mode: "adjust" })}>
+              <Scale /> Adjust stock
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       <DataGrid<InventoryItem>
         id="inventory"
         noun={["product", "products"]}
