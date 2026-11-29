@@ -3,13 +3,24 @@ import type { Decimal } from "@/lib/api/shared/types";
 export const DISCOUNT_TYPES = ["percentage", "fixed_amount"] as const;
 export type DiscountType = (typeof DISCOUNT_TYPES)[number];
 
-/**
- * `all_products` is the only value the API accepts. The three `specific_*`
- * values exist in the enum but have no targeting tables behind them, so
- * passing one is a 400 — only whole-order discounts work today.
- */
-export const DISCOUNT_SCOPES = ["all_products"] as const;
+export const DISCOUNT_SCOPES = ["all_products", "specific_products", "specific_categories", "specific_brands"] as const;
 export type DiscountScope = (typeof DISCOUNT_SCOPES)[number];
+
+export const DISCOUNT_SCOPE_LABELS: Record<DiscountScope, string> = {
+  all_products: "All products",
+  specific_products: "Specific products",
+  specific_categories: "Specific categories",
+  specific_brands: "Specific brands",
+};
+
+export type DiscountTargetType = "product" | "category" | "brand";
+
+export type DiscountTarget = {
+  id: string;
+  discountId: string;
+  targetType: DiscountTargetType;
+  targetId: string;
+};
 
 export type Discount = {
   id: string;
@@ -21,6 +32,7 @@ export type Discount = {
   /** Sent as a number, returned as a decimal string. */
   discountValue: Decimal | number;
   scope?: DiscountScope;
+  targets?: DiscountTarget[];
   /** Both are required on create. */
   startsAt: string;
   endsAt: string;

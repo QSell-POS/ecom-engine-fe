@@ -8,10 +8,10 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { StatusLabel } from "@/components/common/StatusLabel";
 import { updateDiscountAction } from "@/lib/api/discount/action";
 import { discountColumns, discountStates } from "@/lib/api/discount/grid";
-import { DISCOUNT_TYPE_LABELS, discountState, type Discount } from "@/lib/api/discount/types";
+import { DISCOUNT_SCOPE_LABELS, DISCOUNT_TYPE_LABELS, discountState, type Discount } from "@/lib/api/discount/types";
 import { clientSource } from "@/lib/data-grid";
 import { formatMoney } from "@/lib/constants/money";
-import { CreateDiscountButton, DiscountFormDialog } from "./DiscountFormDialog";
+import { CreateDiscountButton, DiscountFormDialog, type DiscountTargetLists } from "./DiscountFormDialog";
 
 type SafeResult = { data?: unknown; serverError?: string } | undefined;
 
@@ -44,7 +44,7 @@ function DiscountDetail({ discount }: { discount: Discount }) {
       <DetailSection title="Conditions">
         <DetailFields
           items={[
-            ["Applies to", "Whole order"],
+            ["Applies to", DISCOUNT_SCOPE_LABELS[discount.scope ?? "all_products"] ?? "All products"],
             ["Total uses", discount.maxTotalUses ? `${discount.timesUsed ?? 0} of ${discount.maxTotalUses}` : `${discount.timesUsed ?? 0} (unlimited)`],
             ["Per customer", discount.maxUsesPerCustomer ?? null],
             ["Starts", on(discount.startsAt)],
@@ -56,7 +56,7 @@ function DiscountDetail({ discount }: { discount: Discount }) {
   );
 }
 
-export function DiscountsGrid({ discounts }: { discounts: Discount[] }) {
+export function DiscountsGrid({ discounts, lists }: { discounts: Discount[]; lists: DiscountTargetLists }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Discount | null>(null);
   const source = useMemo(() => clientSource(discounts), [discounts]);
@@ -118,7 +118,7 @@ export function DiscountsGrid({ discounts }: { discounts: Discount[] }) {
               <EmptyDescription>Create a code to run a sale, reward loyal shoppers or win back carts.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <CreateDiscountButton />
+              <CreateDiscountButton lists={lists} />
             </EmptyContent>
           </Empty>
         }
@@ -128,6 +128,7 @@ export function DiscountsGrid({ discounts }: { discounts: Discount[] }) {
           key={editing.id}
           discount={editing}
           open
+          lists={lists}
           onOpenChange={(open) => {
             if (!open) setEditing(null);
           }}

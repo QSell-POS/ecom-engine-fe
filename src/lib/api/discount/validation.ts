@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { makeIdSchema, optionalText } from "@/lib/api/shared/validation";
-import { DISCOUNT_TYPES } from "./types";
+import { DISCOUNT_SCOPES, DISCOUNT_TYPES } from "./types";
 
 export const DiscountIdSchema = makeIdSchema("Discount");
 
@@ -30,6 +30,8 @@ export const CreateDiscountSchema = z
       .regex(/^[A-Z0-9_-]{3,50}$/, "3 to 50 characters: letters, digits, _ or -"),
     type: z.enum(DISCOUNT_TYPES),
     discountValue: z.coerce.number().min(0.01, "Must be more than zero").max(99999999),
+    scope: z.enum(DISCOUNT_SCOPES).default("all_products"),
+    targetIds: z.array(z.string().uuid()).optional(),
     // Both dates are required by the API.
     startsAt: required_date,
     endsAt: required_date,
@@ -45,9 +47,12 @@ export const CreateDiscountSchema = z
   .refine((data) => new Date(data.startsAt) <= new Date(data.endsAt), {
     path: ["endsAt"],
     message: "The end date must come after the start date",
-  });
+  })
+  .refine(
+    (data) => data.scope === "all_products" || (data.targetIds && data.targetIds.length > 0),
+    { path: ["targetIds"], message: "Select at least one target" },
+  );
 
-/** Only these fields may change — the rest are immutable on the API. */
 export const UpdateDiscountSchema = z.object({
   id: z.string().min(1, "Discount id is required"),
   name: z.string().min(2, "Give the offer a name").optional(),
@@ -57,4 +62,6 @@ export const UpdateDiscountSchema = z.object({
   isActive: z.boolean().optional(),
   maxTotalUses: optionalCount,
   maxUsesPerCustomer: optionalCount,
+  scope: z.enum(DISCOUNT_SCOPES).optional(),
+  targetIds: z.array(z.string().uuid()).optional(),
 });

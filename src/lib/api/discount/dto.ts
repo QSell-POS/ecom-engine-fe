@@ -6,8 +6,9 @@ export type CreateDiscountPayload = {
   type: DiscountType;
   /** Number on the way in: 0.01–99999999, at most 2 decimals. */
   discountValue: number;
-  /** Optional, and only "all_products" is accepted. */
   scope?: DiscountScope;
+  /** Required when scope is specific_products/categories/brands. */
+  targetIds?: string[];
   /** Required ISO timestamps. */
   startsAt: string;
   endsAt: string;
@@ -17,10 +18,6 @@ export type CreateDiscountPayload = {
   description?: string;
 };
 
-/**
- * `code`, `type`, `discountValue` and `scope` are immutable — sending any of
- * them is a 400. Issue a new code to change the money.
- */
 export type UpdateDiscountPayload = {
   name?: string;
   description?: string;
@@ -29,4 +26,6 @@ export type UpdateDiscountPayload = {
   isActive?: boolean;
   maxTotalUses?: number;
   maxUsesPerCustomer?: number;
+  scope?: DiscountScope;
+  targetIds?: string[];
 };
