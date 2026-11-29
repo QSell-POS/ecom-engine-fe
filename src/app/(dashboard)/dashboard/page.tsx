@@ -6,25 +6,63 @@ import { StatusLabel, type StatusTone } from "@/components/common/StatusLabel";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { lowStock, metrics, orders, revenueByMonth, type Metric, type OrderStatus } from "./mock-data";
+import { fetchDashboard, type DashboardData } from "@/lib/api/analytics";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const ORDER_TONE: Record<OrderStatus, StatusTone> = { Paid: "success", Pending: "warning", Refunded: "neutral" };
+type OrderStatus = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
 
-function StatTile({ metric }: { metric: Metric }) {
-  const up = metric.change >= 0;
-  const good = up === metric.upIsGood;
+const ORDER_TONE: Record<string, StatusTone> = {
+  pending: "warning",
+  confirmed: "success",
+  processing: "neutral",
+  shipped: "neutral",
+  delivered: "success",
+  cancelled: "danger",
+  refunded: "neutral",
+};
+
+const ORDER_LABEL: Record<string, string> = {
+  pending: "Pending",
+  confirmed: "Paid",
+  processing: "Processing",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
+};
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+function formatRelativeTime(date: string | Date): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const diffMs = Date.now() - d.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 60) return `${diffMins} min ago`;
+  const diffHrs = Math.floor(diffMins / 60);
+  if (diffHrs < 24) return `${diffHrs} hr ago`;
+  return `${Math.floor(diffHrs / 24)} days ago`;
+}
+
+function StatTile({ label, value, change, upIsGood }: { label: string; value: string; change: number; upIsGood: boolean }) {
+  const up = change >= 0;
+  const good = up === upIsGood;
   const Arrow = up ? ArrowUpRight : ArrowDownRight;
   return (
     <div className="space-y-1.5 bg-card px-5 py-4">
-      <p className="text-sm text-muted-foreground">{metric.label}</p>
-      <p className="text-2xl font-semibold tracking-tight">{metric.value}</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-2xl font-semibold tracking-tight">{value}</p>
       <p className="flex items-center gap-1 text-sm">
         <span className={cn("inline-flex items-center gap-0.5 font-medium", good ? "text-success" : "text-destructive")}>
           <Arrow className="size-3.5" aria-hidden />
           {up ? "+" : "−"}
-          {Math.abs(metric.change)}%
+          {Math.abs(change)}%
         </span>
         <span className="text-muted-foreground">vs last month</span>
       </p>
@@ -58,28 +96,35 @@ function PanelLink({ href, children }: { href: string; children: React.ReactNode
   );
 }
 
-export default function DashboardPage() {
-  const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
+function DashboardContent({ data }: { data: DashboardData }) {
+  const { metrics, revenueByMonth, recentOrders, lowStock } = data;
+
+  const statTiles = [
+    { label: "Revenue", value: formatCurrency(metrics.revenue.value), change: metrics.revenue.change, upIsGood: true },
+    { label: "Orders", value: formatNumber(metrics.orders.value), change: metrics.orders.change, upIsGood: true },
+    { label: "Customers", value: formatNumber(metrics.customers.value), change: metrics.customers.change, upIsGood: true },
+    { label: "Refunds", value: formatCurrency(metrics.refunds.value), change: metrics.refunds.change, upIsGood: false },
+  ];
 
   return (
-    <>
-      <PageHeader title="Overview" description={`${today} · Here's how your store is doing this month.`} />
+    <div className="space-y-6">
+      <section aria-label="Key metrics" className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2 xl:grid-cols-4">
+        {statTiles.map((tile) => (
+          <StatTile key={tile.label} {...tile} />
+        ))}
+      </section>
 
-      <div className="space-y-6">
-        <section aria-label="Key metrics" className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map((metric) => (
-            <StatTile key={metric.label} metric={metric} />
-          ))}
-        </section>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel title="Revenue" description="Last 12 months">
+          <div className="px-3 pb-4">
+            <RevenueChart data={revenueByMonth} />
+          </div>
+        </Panel>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <Panel title="Revenue" description="Last 12 months">
-            <div className="px-3 pb-4">
-              <RevenueChart data={revenueByMonth} />
-            </div>
-          </Panel>
-
-          <Panel title="Low stock" description="Products at or below their alert level" action={<PanelLink href="/products">Products</PanelLink>}>
+        <Panel title="Low stock" description="Products at or below their alert level" action={<PanelLink href="/products">Products</PanelLink>}>
+          {lowStock.length === 0 ? (
+            <p className="border-t px-5 py-4 text-sm text-muted-foreground">All products are well stocked.</p>
+          ) : (
             <ul className="divide-y border-t">
               {lowStock.map((item) => (
                 <li key={item.name} className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm">
@@ -92,10 +137,14 @@ export default function DashboardPage() {
                 </li>
               ))}
             </ul>
-          </Panel>
-        </div>
+          )}
+        </Panel>
+      </div>
 
-        <Panel title="Recent orders" description="The latest orders placed in your store">
+      <Panel title="Recent orders" description="The latest orders placed in your store">
+        {recentOrders.length === 0 ? (
+          <p className="border-t px-5 py-4 text-sm text-muted-foreground">No orders yet.</p>
+        ) : (
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow className="hover:bg-transparent">
@@ -107,24 +156,36 @@ export default function DashboardPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orders.map((order) => (
+              {recentOrders.map((order) => (
                 <TableRow key={order.id}>
-                  <TableCell className="py-3 pl-5 font-medium tabular-nums">{order.id}</TableCell>
+                  <TableCell className="py-3 pl-5 font-medium tabular-nums">#{order.id}</TableCell>
                   <TableCell className="px-4 py-3">
                     <p>{order.customer}</p>
                     <p className="text-muted-foreground">{order.product}</p>
                   </TableCell>
                   <TableCell className="px-4 py-3">
-                    <StatusLabel tone={ORDER_TONE[order.status]}>{order.status}</StatusLabel>
+                    <StatusLabel tone={ORDER_TONE[order.status] ?? "neutral"}>{ORDER_LABEL[order.status] ?? order.status}</StatusLabel>
                   </TableCell>
-                  <TableCell className="px-4 py-3 text-muted-foreground">{order.placedAt}</TableCell>
-                  <TableCell className="py-3 pr-5 text-right font-medium tabular-nums">{order.amount}</TableCell>
+                  <TableCell className="px-4 py-3 text-muted-foreground">{formatRelativeTime(order.placedAt)}</TableCell>
+                  <TableCell className="py-3 pr-5 text-right font-medium tabular-nums">{formatCurrency(order.amount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </Panel>
-      </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+export default async function DashboardPage() {
+  const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
+  const data = await fetchDashboard();
+
+  return (
+    <>
+      <PageHeader title="Overview" description={`${today} · Here's how your store is doing this month.`} />
+      <DashboardContent data={data} />
     </>
   );
 }
