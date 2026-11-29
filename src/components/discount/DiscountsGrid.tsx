@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, CircleSlash, Pencil, TicketPercent } from "lucide-react";
 import { DataGrid, DetailFields, DetailSection, type ActionOutcome, type BulkAction, type RowAction } from "@/components/data-grid";
@@ -11,6 +11,7 @@ import { discountColumns, discountStates } from "@/lib/api/discount/grid";
 import { DISCOUNT_SCOPE_LABELS, DISCOUNT_TYPE_LABELS, discountState, type Discount } from "@/lib/api/discount/types";
 import { clientSource } from "@/lib/data-grid";
 import { formatMoney } from "@/lib/constants/money";
+import { Badge } from "@/components/ui/badge";
 import { CreateDiscountButton, DiscountFormDialog, type DiscountTargetLists } from "./DiscountFormDialog";
 
 type SafeResult = { data?: unknown; serverError?: string } | undefined;
@@ -25,8 +26,34 @@ async function settle(results: Promise<SafeResult>[], message: string): Promise<
 const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 const on = (value?: string | null) => (value ? date.format(new Date(value)) : null);
 
-function DiscountDetail({ discount }: { discount: Discount }) {
+function TargetNames({ discount, lists }: { discount: Discount; lists: DiscountTargetLists }) {
+  const targets = discount.targets ?? [];
+  if (targets.length === 0) return null;
+
+  const pool =
+    discount.scope === "specific_products" ? lists.products
+    : discount.scope === "specific_categories" ? lists.categories
+    : lists.brands;
+
+  const names = targets
+    .map((t) => pool.find((p) => p.id === t.targetId)?.name ?? t.targetId.slice(0, 8))
+    .sort();
+
+  return (
+    <div className="flex flex-wrap gap-1 pt-0.5">
+      {names.map((name) => (
+        <Badge key={name} variant="secondary" className="text-xs font-normal">
+          {name}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
+function DiscountDetail({ discount, lists }: { discount: Discount; lists: DiscountTargetLists }) {
   const state = discountStates[discountState(discount)];
+  const hasTargets = discount.scope !== "all_products" && (discount.targets?.length ?? 0) > 0;
+
   return (
     <div className="max-w-2xl space-y-10">
       <DetailSection title="Offer">
@@ -45,6 +72,9 @@ function DiscountDetail({ discount }: { discount: Discount }) {
         <DetailFields
           items={[
             ["Applies to", DISCOUNT_SCOPE_LABELS[discount.scope ?? "all_products"] ?? "All products"],
+            ...(hasTargets
+              ? [["Targets", <TargetNames key="targets" discount={discount} lists={lists} />] as [string, React.ReactNode]]
+              : []),
             ["Total uses", discount.maxTotalUses ? `${discount.timesUsed ?? 0} of ${discount.maxTotalUses}` : `${discount.timesUsed ?? 0} (unlimited)`],
             ["Per customer", discount.maxUsesPerCustomer ?? null],
             ["Starts", on(discount.startsAt)],
@@ -97,7 +127,7 @@ export function DiscountsGrid({ discounts, lists }: { discounts: Discount[]; lis
         columns={discountColumns}
         source={source}
         getRowId={(discount) => discount.id}
-        workspace={{ icon: TicketPercent, render: (discount) => <DiscountDetail discount={discount} /> }}
+        workspace={{ icon: TicketPercent, render: (discount) => <DiscountDetail discount={discount} lists={lists} /> }}
         rowActions={rowActions}
         bulkActions={bulkActions}
         onMutated={() => router.refresh()}
