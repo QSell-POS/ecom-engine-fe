@@ -4,6 +4,8 @@ import { getCategories, getCategoriesBySlug } from "@/lib/api/category/service";
 import type { Category } from "@/lib/api/category/types";
 import { getProductBySlug, getProducts, type CatalogQueryParams, type CatalogSort } from "@/lib/api/product/service";
 import { getProductReviews } from "@/lib/api/review/service";
+import { getDiscounts } from "@/lib/api/discount/service";
+import type { Discount } from "@/lib/api/discount/types";
 import type { CatalogApi } from "../contracts";
 import type { CatalogQuery, Paginated, Product, ProductSort } from "../types";
 import { demoCatalog } from "../mock/catalog-data";
@@ -24,6 +26,20 @@ import { parseProductSource } from "@/lib/theme-engine/product-source";
  * which is what makes one deployment serve every store.
  */
 const COMPOSE_LIMIT = 100;
+
+/**
+ * Fetches active discounts to apply to storefront product prices. Requires
+ * owner auth; returns an empty list when the session is unavailable (e.g.
+ * a customer visit with no admin cookie). Discounts still apply at checkout.
+ */
+async function fetchStorefrontDiscounts(): Promise<Discount[]> {
+  try {
+    const { data } = await getDiscounts({ limit: 100, page: 1 });
+    return data;
+  } catch {
+    return [];
+  }
+}
 
 /** The contract's sort names onto the API's. */
 const SORTS: Record<ProductSort, CatalogSort | undefined> = {
@@ -129,7 +145,7 @@ export function createApiCatalogApi(storeHost?: string): CatalogApi {
           getProducts({ limit: HOME_COLLECTION_LIMIT, sort: "newest", ...params }, storeHost).catch(() => ({ data: [] as ApiProduct[] })),
         ),
       );
-      const [sourced, [products, categories, brands, ...collections]] = await Promise.all([bySource, Promise.all([
+      const [sourced, [products, categories, brands, ...collections], discounts] = await Promise.all([bySource, Promise.all([
         getProducts({ limit: COMPOSE_LIMIT, sort: "newest" }, storeHost),
         getCategories({ limit: COMPOSE_LIMIT }, storeHost),
         getBrands({ limit: COMPOSE_LIMIT }, storeHost),
@@ -138,11 +154,11 @@ export function createApiCatalogApi(storeHost?: string): CatalogApi {
         ...HOME_COLLECTIONS.map((collection) =>
           getProducts({ limit: HOME_COLLECTION_LIMIT, sort: "newest", collection }, storeHost).catch(() => ({ data: [] as ApiProduct[] })),
         ),
-      ])]);
+      ]), fetchStorefrontDiscounts()]);
       const all = mergeProducts(products.data, ...collections.map((list) => list.data), ...sourced.map((list) => list.data));
       return {
         productSources: Object.fromEntries(wanted.map(({ source }, index) => [source, sourced[index].data.map((product) => product.id)])),
-        products: all.map(mapProduct),
+        products: all.map((p) => mapProduct(p, discounts)),
         categories: withImageFallback(publicCategories(categories.data), all).map(mapCategory),
         brands: brands.data.map(mapBrand),
         // No backend equivalent; the demo set keeps theme sections renderable.
@@ -152,10 +168,13 @@ export function createApiCatalogApi(storeHost?: string): CatalogApi {
     },
 
     listProducts: async (query): Promise<Paginated<Product>> => {
-      const response = await getProducts(toParams(query), storeHost);
+      const [response, discounts] = await Promise.all([
+        getProducts(toParams(query), storeHost),
+        fetchStorefrontDiscounts(),
+      ]);
       const total = response.meta?.total ?? response.data.length;
       return {
-        items: response.data.map(mapProduct),
+        items: response.data.map((p) => mapProduct(p, discounts)),
         total,
         page: query.page,
         pageSize: query.pageSize,
@@ -182,9 +201,12 @@ export function createApiCatalogApi(storeHost?: string): CatalogApi {
     getProduct: async (slug) => {
       const product = await getProductBySlug(slug, storeHost);
       if (!product) return null;
-      const mapped = mapProduct(product);
+      const [discounts, reviews] = await Promise.all([
+        fetchStorefrontDiscounts(),
+        getProductReviews(product.id, { limit: COMPOSE_LIMIT }, storeHost).catch(() => ({ data: [] })),
+      ]);
+      const mapped = mapProduct(product, discounts);
       // The API has no rating aggregate, so stars come from the review list.
-      const reviews = await getProductReviews(product.id, { limit: COMPOSE_LIMIT }, storeHost).catch(() => ({ data: [] }));
       const summary = summarise(reviews.data.map(mapReview));
       return { ...mapped, rating: { average: summary.average, count: summary.count } };
     },
@@ -192,11 +214,14 @@ export function createApiCatalogApi(storeHost?: string): CatalogApi {
     relatedProducts: async (slug, limit) => {
       const product = await getProductBySlug(slug, storeHost);
       if (!product?.category?.slug) return [];
-      const response = await getProducts({ limit: limit + 1, categorySlug: product.category.slug }, storeHost);
+      const [response, discounts] = await Promise.all([
+        getProducts({ limit: limit + 1, categorySlug: product.category.slug }, storeHost),
+        fetchStorefrontDiscounts(),
+      ]);
       return response.data
         .filter((candidate) => candidate.id !== product.id)
         .slice(0, limit)
-        .map(mapProduct);
+        .map((p) => mapProduct(p, discounts));
     },
 
     listCategories: async () => {

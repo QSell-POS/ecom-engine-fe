@@ -7,6 +7,8 @@ import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { fetchDashboard, type DashboardData } from "@/lib/api/analytics";
+import { getStoreProfile } from "@/lib/api/theme/service";
+import { DEFAULT_CURRENCY } from "@/lib/constants/money";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -32,8 +34,8 @@ const ORDER_LABEL: Record<string, string> = {
   refunded: "Refunded",
 };
 
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+function formatCurrency(value: number, currency: string): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
 }
 
 function formatNumber(value: number): string {
@@ -96,14 +98,14 @@ function PanelLink({ href, children }: { href: string; children: React.ReactNode
   );
 }
 
-function DashboardContent({ data }: { data: DashboardData }) {
+function DashboardContent({ data, currency }: { data: DashboardData; currency: string }) {
   const { metrics, revenueByMonth, recentOrders, lowStock } = data;
 
   const statTiles = [
-    { label: "Revenue", value: formatCurrency(metrics.revenue.value), change: metrics.revenue.change, upIsGood: true },
+    { label: "Revenue", value: formatCurrency(metrics.revenue.value, currency), change: metrics.revenue.change, upIsGood: true },
     { label: "Orders", value: formatNumber(metrics.orders.value), change: metrics.orders.change, upIsGood: true },
     { label: "Customers", value: formatNumber(metrics.customers.value), change: metrics.customers.change, upIsGood: true },
-    { label: "Refunds", value: formatCurrency(metrics.refunds.value), change: metrics.refunds.change, upIsGood: false },
+    { label: "Refunds", value: formatCurrency(metrics.refunds.value, currency), change: metrics.refunds.change, upIsGood: false },
   ];
 
   return (
@@ -117,7 +119,7 @@ function DashboardContent({ data }: { data: DashboardData }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Panel title="Revenue" description="Last 12 months">
           <div className="px-3 pb-4">
-            <RevenueChart data={revenueByMonth} />
+            <RevenueChart data={revenueByMonth} currency={currency} />
           </div>
         </Panel>
 
@@ -167,7 +169,7 @@ function DashboardContent({ data }: { data: DashboardData }) {
                     <StatusLabel tone={ORDER_TONE[order.status] ?? "neutral"}>{ORDER_LABEL[order.status] ?? order.status}</StatusLabel>
                   </TableCell>
                   <TableCell className="px-4 py-3 text-muted-foreground">{formatRelativeTime(order.placedAt)}</TableCell>
-                  <TableCell className="py-3 pr-5 text-right font-medium tabular-nums">{formatCurrency(order.amount)}</TableCell>
+                  <TableCell className="py-3 pr-5 text-right font-medium tabular-nums">{formatCurrency(order.amount, currency)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -192,12 +194,16 @@ const EMPTY_DASHBOARD: DashboardData = {
 
 export default async function DashboardPage() {
   const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
-  const data = await fetchDashboard().catch(() => EMPTY_DASHBOARD);
+  const [data, profile] = await Promise.all([
+    fetchDashboard().catch(() => EMPTY_DASHBOARD),
+    getStoreProfile().catch(() => null),
+  ]);
+  const currency = profile?.currency || DEFAULT_CURRENCY;
 
   return (
     <>
       <PageHeader title="Overview" description={`${today} · Here's how your store is doing this month.`} />
-      <DashboardContent data={data} />
+      <DashboardContent data={data} currency={currency} />
     </>
   );
 }
