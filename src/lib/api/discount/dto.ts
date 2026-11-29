@@ -21,6 +21,8 @@ export type CreateDiscountPayload = {
 export type UpdateDiscountPayload = {
   name?: string;
   description?: string;
+  type?: DiscountType;
+  discountValue?: number;
   startsAt?: string;
   endsAt?: string;
   isActive?: boolean;

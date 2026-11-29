@@ -3,9 +3,9 @@
 import { updateTag } from "next/cache";
 import { authActionClient } from "@/lib/safe-action";
 import { PRODUCTS_TAG } from "@/lib/api/product/constants";
-import { adjustStock, fulfillStock, receiveStock, receiveStockBulk, releaseStock, reserveStock, reserveStockBulk } from "./service";
+import { adjustStock, adjustStockBulk, fulfillStock, receiveStock, receiveStockBulk, releaseStock, reserveStock, reserveStockBulk } from "./service";
 import { INVENTORY_TAG, inventoryBatchesTag, inventoryTag, inventoryTransactionsTag } from "./constants";
-import { AdjustStockSchema, BulkReceiveSchema, BulkReserveSchema, MoveStockSchema, ReceiveStockSchema } from "./validation";
+import { AdjustStockSchema, BulkAdjustSchema, BulkReceiveSchema, BulkReserveSchema, MoveStockSchema, ReceiveStockSchema } from "./validation";
 
 function revalidateProduct(productId: string) {
   updateTag(INVENTORY_TAG);
@@ -53,6 +53,12 @@ export const fulfillStockAction = authActionClient.inputSchema(MoveStockSchema).
 
 export const receiveStockBulkAction = authActionClient.inputSchema(BulkReceiveSchema).action(async ({ parsedInput }) => {
   const items = await receiveStockBulk(parsedInput);
+  for (const item of parsedInput.items) revalidateProduct(item.productId);
+  return { items };
+});
+
+export const adjustStockBulkAction = authActionClient.inputSchema(BulkAdjustSchema).action(async ({ parsedInput }) => {
+  const items = await adjustStockBulk(parsedInput);
   for (const item of parsedInput.items) revalidateProduct(item.productId);
   return { items };
 });

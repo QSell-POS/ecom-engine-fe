@@ -2,9 +2,9 @@
 
 import { updateTag } from "next/cache";
 import { authActionClient } from "@/lib/safe-action";
-import { createDiscount, updateDiscount } from "./service";
+import { createDiscount, deleteDiscount, updateDiscount } from "./service";
 import { DISCOUNTS_TAG, discountTag } from "./constants";
-import { CreateDiscountSchema, UpdateDiscountSchema } from "./validation";
+import { CreateDiscountSchema, DeleteDiscountSchema, UpdateDiscountSchema } from "./validation";
 
 export const createDiscountAction = authActionClient.inputSchema(CreateDiscountSchema).action(async ({ parsedInput }) => {
   const discount = await createDiscount(parsedInput);
@@ -20,4 +20,11 @@ export const updateDiscountAction = authActionClient.inputSchema(UpdateDiscountS
   updateTag(discountTag(id));
 
   return { discount };
+});
+
+export const deleteDiscountAction = authActionClient.inputSchema(DeleteDiscountSchema).action(async ({ parsedInput }) => {
+  await deleteDiscount(parsedInput.id);
+  updateTag(DISCOUNTS_TAG);
+  updateTag(discountTag(parsedInput.id));
+  return { success: true };
 });

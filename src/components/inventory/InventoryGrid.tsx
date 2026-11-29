@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Boxes, PackagePlus, Scale } from "lucide-react";
-import { DataGrid, DetailFields, DetailSection, DetailStats, type RowAction } from "@/components/data-grid";
+import { DataGrid, DetailFields, DetailSection, DetailStats, type BulkAction, type RowAction } from "@/components/data-grid";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { StatusLabel } from "@/components/common/StatusLabel";
 import { inventoryColumns, stockStates } from "@/lib/api/inventory/grid";
 import { alertLevel, availableStock, itemName, stockState, type InventoryItem } from "@/lib/api/inventory/types";
 import { clientSource } from "@/lib/data-grid";
 import { StockDialog, type StockMode } from "./StockDialog";
+import { BulkStockDialog, type BulkStockMode } from "./BulkStockDialog";
 
 function InventoryDetail({ item }: { item: InventoryItem }) {
   const state = stockStates[stockState(item)];
@@ -52,11 +53,29 @@ function InventoryDetail({ item }: { item: InventoryItem }) {
 export function InventoryGrid({ items }: { items: InventoryItem[] }) {
   const router = useRouter();
   const [active, setActive] = useState<{ item: InventoryItem; mode: StockMode } | null>(null);
+  const [bulkActive, setBulkActive] = useState<{ items: InventoryItem[]; mode: BulkStockMode } | null>(null);
   const source = useMemo(() => clientSource(items), [items]);
 
   const rowActions: RowAction<InventoryItem>[] = [
     { id: "receive", permission: "inventory:adjust", label: "Receive stock", icon: PackagePlus, swipe: "leading", run: (item) => setActive({ item, mode: "receive" }) },
     { id: "adjust", permission: "inventory:adjust", label: "Adjust stock", icon: Scale, run: (item) => setActive({ item, mode: "adjust" }) },
+  ];
+
+  const bulkActions: BulkAction<InventoryItem>[] = [
+    {
+      id: "bulk-receive",
+      permission: "inventory:adjust",
+      label: "Receive stock",
+      icon: PackagePlus,
+      run: ({ rows }) => setBulkActive({ items: rows, mode: "receive" }),
+    },
+    {
+      id: "bulk-adjust",
+      permission: "inventory:adjust",
+      label: "Adjust stock",
+      icon: Scale,
+      run: ({ rows }) => setBulkActive({ items: rows, mode: "adjust" }),
+    },
   ];
 
   return (
@@ -69,6 +88,7 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
         getRowId={(item) => item.productId}
         workspace={{ icon: Boxes, render: (item) => <InventoryDetail item={item} /> }}
         rowActions={rowActions}
+        bulkActions={bulkActions}
         onMutated={() => router.refresh()}
         defaultQuery={{ sort: [{ id: "available", desc: false }] }}
         cells={{
@@ -98,6 +118,17 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
           open
           onOpenChange={(open) => {
             if (!open) setActive(null);
+          }}
+        />
+      )}
+      {bulkActive && (
+        <BulkStockDialog
+          key={`${bulkActive.mode}-${bulkActive.items.map((i) => i.productId).join(",")}`}
+          items={bulkActive.items}
+          mode={bulkActive.mode}
+          open
+          onOpenChange={(open) => {
+            if (!open) setBulkActive(null);
           }}
         />
       )}
