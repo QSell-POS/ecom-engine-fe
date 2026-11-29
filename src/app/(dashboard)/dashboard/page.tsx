@@ -178,9 +178,21 @@ function DashboardContent({ data }: { data: DashboardData }) {
   );
 }
 
+const EMPTY_DASHBOARD: DashboardData = {
+  metrics: {
+    revenue: { value: 0, change: 0 },
+    orders: { value: 0, change: 0 },
+    customers: { value: 0, change: 0 },
+    refunds: { value: 0, change: 0 },
+  },
+  revenueByMonth: [],
+  recentOrders: [],
+  lowStock: [],
+};
+
 export default async function DashboardPage() {
   const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
-  const data = await fetchDashboard();
+  const data = await fetchDashboard().catch(() => EMPTY_DASHBOARD);
 
   return (
     <>

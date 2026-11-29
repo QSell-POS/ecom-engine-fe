@@ -4,8 +4,8 @@ import { CreateDiscountButton } from "@/components/discount/DiscountFormDialog";
 import { DiscountsGrid } from "@/components/discount/DiscountsGrid";
 import { getDiscounts } from "@/lib/api/discount/service";
 import { getProductsAdmin } from "@/lib/api/product/service";
-import { getCategories } from "@/lib/api/category/service";
-import { getBrands } from "@/lib/api/brand/service";
+import { getCategoriesAdmin } from "@/lib/api/category/service";
+import { getBrandsAdmin } from "@/lib/api/brand/service";
 import { loadAllPages } from "@/lib/api/shared/types";
 import { denyUnless } from "@/lib/api/rbac/access";
 import { Can } from "@/components/auth/PermissionsProvider";
@@ -16,11 +16,12 @@ export default async function DiscountsPage() {
   const denied = await denyUnless("discounts:view");
   if (denied) return denied;
 
+  const empty = { data: [] };
   const [discounts, products, categories, brands] = await Promise.all([
     loadAllPages(getDiscounts),
-    getProductsAdmin({ limit: 200 }),
-    getCategories({ limit: 200 }),
-    getBrands({ limit: 200 }),
+    getProductsAdmin({ limit: 200 }).catch(() => empty),
+    getCategoriesAdmin({ limit: 200 }).catch(() => empty),
+    getBrandsAdmin({ limit: 200 }).catch(() => empty),
   ]);
 
   const lists = {
