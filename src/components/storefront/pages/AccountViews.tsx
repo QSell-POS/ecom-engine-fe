@@ -3,11 +3,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, ChevronRight, LogOut, MapPin, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, LogOut, MapPin, Package, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate, formatMoney } from "@/lib/storefront/format";
 import { paymentMethodLabel } from "@/lib/api/order/types";
-import type { Address, Customer, Order, OrderStatus } from "@/lib/storefront/types";
+import type { Address, Customer, Order, OrderStatus, StoreReturn } from "@/lib/storefront/types";
 import { cn } from "@/lib/utils";
 import { EASE } from "../motion";
 import { SfDrawer } from "../overlay";
@@ -38,9 +38,18 @@ function StatusPill({ status }: { status: OrderStatus }) {
 const NAV = [
   { href: "/account", label: "Overview" },
   { href: "/account/orders", label: "Orders" },
+  { href: "/account/returns", label: "Returns" },
   { href: "/account/addresses", label: "Addresses" },
   { href: "/wishlist", label: "Wishlist" },
 ];
+
+const RETURN_STATUS: Record<StoreReturn["status"], { label: string; tone: string; text: string }> = {
+  requested: { label: "Requested", tone: "bg-amber-500", text: "We've got your request and will be in touch shortly." },
+  approved: { label: "Approved", tone: "bg-sky-500", text: "Approved — please send the items back. We'll finish up once they arrive." },
+  rejected: { label: "Declined", tone: "bg-zinc-400", text: "The store declined this request." },
+  completed: { label: "Completed", tone: "bg-emerald-500", text: "All done." },
+  cancelled: { label: "Cancelled", tone: "bg-zinc-400", text: "You cancelled this request." },
+};
 
 /** Signed-in area: redirects guests to sign in, then back here. */
 function AccountShell({ title, children, crumbs = [] }: { title: string; children: (customer: Customer) => ReactNode; crumbs?: { label: string; href?: string }[] }) {
@@ -288,6 +297,106 @@ function OrderDetail({ orderId }: { orderId: string }) {
       <OrderSummaryCard order={order} />
 
       <OrderReturnsPanel order={order} />
+    </div>
+  );
+}
+
+export function ReturnsView() {
+  return (
+    <AccountShell title="Returns & exchanges" crumbs={[{ label: "Returns & exchanges" }]}>
+      {() => <ReturnsList />}
+    </AccountShell>
+  );
+}
+
+function ReturnsList() {
+  const { api } = useStorefront();
+  const orders = useOrders();
+  const [entries, setEntries] = useState<{ order: Order; returns: StoreReturn[] }[] | null>(null);
+
+  useEffect(() => {
+    if (!orders) return;
+    const relevant = orders.filter((o) => o.status === "delivered" || o.status === "refunded");
+    if (relevant.length === 0) {
+      setEntries([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.all(
+      relevant.map((order) =>
+        api
+          .getOrderReturns(order.id)
+          .then((data) => ({ order, returns: data.returns }))
+          .catch(() => ({ order, returns: [] as StoreReturn[] })),
+      ),
+    ).then((results) => {
+      if (!cancelled) setEntries(results.filter((r) => r.returns.length > 0));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, orders]);
+
+  if (orders === null || entries === null) {
+    return <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-(--sf-radius) bg-(--sf-soft)" />)}</div>;
+  }
+
+  if (entries.length === 0) {
+    return (
+      <EmptyState
+        icon={<RotateCcw />}
+        title="No returns yet"
+        text="Your return and exchange requests will appear here once you've submitted one."
+        action={<StoreLink href="/account/orders" className="sf-btn sf-btn-primary">View your orders</StoreLink>}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {entries.map(({ order, returns }) => (
+        <section key={order.id} className="space-y-3">
+          <p className="text-sm text-(--sf-muted)">
+            Order{" "}
+            <StoreLink href={`/account/orders/${order.id}`} className="sf-link font-medium">
+              {order.number}
+            </StoreLink>{" "}
+            · {formatDate(order.createdAt)}
+          </p>
+          <ul className="space-y-3">
+            {returns.map((rma) => {
+              const status = RETURN_STATUS[rma.status];
+              return (
+                <li key={rma.id} className="space-y-2 rounded-(--sf-radius) border border-(--sf-line) p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium">
+                      {rma.number} · {rma.type === "exchange" ? "Exchange" : "Return & refund"}
+                    </p>
+                    <span className="inline-flex items-center gap-1.5 text-xs">
+                      <span className={cn("size-1.5 rounded-full", status.tone)} /> {status.label}
+                    </span>
+                  </div>
+                  <ul className="text-(--sf-muted)">
+                    {rma.lines.map((line) => (
+                      <li key={line.orderLineId}>
+                        {line.quantity} × {line.name}
+                        {rma.type === "exchange" && line.replacementName && line.replacementName !== line.name && ` → ${line.replacementName}`}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-(--sf-muted)">
+                    {status.text}
+                    {rma.status === "completed" && rma.refundAmount > 0 && ` ${formatMoney(rma.refundAmount)} refunded.`}
+                    {rma.status === "completed" && rma.amountDue > 0 && ` ${formatMoney(rma.amountDue)} due for the replacement.`}
+                  </p>
+                  {rma.storeNote && <p className="whitespace-pre-line">Store: {rma.storeNote}</p>}
+                  <p className="text-xs text-(--sf-muted)">{formatDate(rma.createdAt)}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
