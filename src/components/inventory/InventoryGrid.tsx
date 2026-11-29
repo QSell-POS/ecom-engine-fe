@@ -14,6 +14,7 @@ import { alertLevel, availableStock, itemName, stockState, type InventoryItem } 
 import { clientSource } from "@/lib/data-grid";
 import { StockDialog, type StockMode } from "./StockDialog";
 import { BulkStockDialog, type BulkStockMode } from "./BulkStockDialog";
+import { BulkEntryDialog, type BulkEntryMode } from "./BulkEntryDialog";
 
 function InventoryDetail({ item }: { item: InventoryItem }) {
   const state = stockStates[stockState(item)];
@@ -56,6 +57,7 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
   const router = useRouter();
   const [active, setActive] = useState<{ item: InventoryItem; mode: StockMode } | null>(null);
   const [bulkActive, setBulkActive] = useState<{ items: InventoryItem[]; mode: BulkStockMode } | null>(null);
+  const [entryMode, setEntryMode] = useState<BulkEntryMode | null>(null);
   const source = useMemo(() => clientSource(items), [items]);
 
   const rowActions: RowAction<InventoryItem>[] = [
@@ -84,7 +86,7 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
     <>
       <div className="mb-4 flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Select rows to update individual items, or use bulk update for all.
+          Select rows to update specific items, or bulk update to add products manually.
         </p>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -93,10 +95,10 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setBulkActive({ items, mode: "receive" })}>
+            <DropdownMenuItem onSelect={() => setEntryMode("receive")}>
               <PackagePlus /> Receive stock
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setBulkActive({ items, mode: "adjust" })}>
+            <DropdownMenuItem onSelect={() => setEntryMode("adjust")}>
               <Scale /> Adjust stock
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -151,6 +153,17 @@ export function InventoryGrid({ items }: { items: InventoryItem[] }) {
           open
           onOpenChange={(open) => {
             if (!open) setBulkActive(null);
+          }}
+        />
+      )}
+      {entryMode && (
+        <BulkEntryDialog
+          key={entryMode}
+          items={items}
+          mode={entryMode}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEntryMode(null);
           }}
         />
       )}
