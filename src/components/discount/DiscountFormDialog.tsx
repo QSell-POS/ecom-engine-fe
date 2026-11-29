@@ -2,33 +2,132 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { SelectField, SwitchField, TextField } from "@/components/common/FormFields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { createDiscountAction, updateDiscountAction } from "@/lib/api/discount/action";
-import { DISCOUNT_TYPE_LABELS, type Discount } from "@/lib/api/discount/types";
+import { DISCOUNT_SCOPE_LABELS, DISCOUNT_TYPE_LABELS, type Discount, type DiscountScope } from "@/lib/api/discount/types";
 import { CreateDiscountSchema } from "@/lib/api/discount/validation";
+import type { Product } from "@/lib/api/product/types";
+import type { Category } from "@/lib/api/category/types";
+import type { Brand } from "@/lib/api/brand/types";
 
 type Input = z.input<typeof CreateDiscountSchema>;
 type Output = z.output<typeof CreateDiscountSchema>;
 
-const TYPE_OPTIONS = Object.entries(DISCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+export type DiscountTargetLists = {
+  products: Pick<Product, "id" | "name">[];
+  categories: Pick<Category, "id" | "name">[];
+  brands: Pick<Brand, "id" | "name">[];
+};
 
-// The API stores ISO timestamps; <input type="date"> wants YYYY-MM-DD.
+const TYPE_OPTIONS = Object.entries(DISCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+const SCOPE_OPTIONS = Object.entries(DISCOUNT_SCOPE_LABELS).map(([value, label]) => ({ value, label }));
+
 const toDateInput = (value?: string | null) => (value ? value.slice(0, 10) : "");
 
-export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?: Discount; open: boolean; onOpenChange: (open: boolean) => void }) {
+function TargetPicker({
+  scope,
+  lists,
+  value,
+  onChange,
+  error,
+}: {
+  scope: DiscountScope;
+  lists: DiscountTargetLists;
+  value: string[];
+  onChange: (ids: string[]) => void;
+  error?: string;
+}) {
+  const items =
+    scope === "specific_products"
+      ? lists.products
+      : scope === "specific_categories"
+        ? lists.categories
+        : lists.brands;
+
+  const label =
+    scope === "specific_products"
+      ? "Products"
+      : scope === "specific_categories"
+        ? "Categories"
+        : "Brands";
+
+  const toggle = (id: string) => {
+    onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      {items.length === 0 ? (
+        <p className="rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground">
+          No {label.toLowerCase()} found.
+        </p>
+      ) : (
+        <ScrollArea className="h-44 rounded-md border">
+          <div className="divide-y">
+            {items.map((item) => (
+              <label key={item.id} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
+                <Checkbox
+                  checked={value.includes(item.id)}
+                  onCheckedChange={() => toggle(item.id)}
+                  id={`target-${item.id}`}
+                />
+                <span>{item.name}</span>
+              </label>
+            ))}
+          </div>
+        </ScrollArea>
+      )}
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1 pt-1">
+          {value.map((id) => {
+            const found = items.find((i) => i.id === id);
+            return (
+              <Badge key={id} variant="secondary" className="gap-1 pr-1 text-xs">
+                {found?.name ?? id.slice(0, 8)}
+                <button type="button" onClick={() => toggle(id)} className="rounded hover:text-destructive">
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            );
+          })}
+        </div>
+      )}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+export function DiscountFormDialog({
+  discount,
+  open,
+  onOpenChange,
+  lists,
+}: {
+  discount?: Discount;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  lists: DiscountTargetLists;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const existingTargetIds = discount?.targets?.map((t) => t.targetId) ?? [];
 
   const form = useForm<Input, unknown, Output>({
     resolver: zodResolver(CreateDiscountSchema),
@@ -38,6 +137,8 @@ export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?
       description: discount?.description ?? "",
       type: discount?.type ?? "percentage",
       discountValue: discount?.discountValue ?? 10,
+      scope: (discount?.scope ?? "all_products") as DiscountScope,
+      targetIds: existingTargetIds,
       maxTotalUses: discount?.maxTotalUses ?? "",
       maxUsesPerCustomer: discount?.maxUsesPerCustomer ?? "",
       startsAt: toDateInput(discount?.startsAt),
@@ -47,6 +148,7 @@ export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?
   });
 
   const type = useWatch({ control: form.control, name: "type" });
+  const scope = useWatch({ control: form.control, name: "scope" }) as DiscountScope;
 
   function handleOpenChange(next: boolean) {
     if (isPending) return;
@@ -60,8 +162,6 @@ export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?
   function onSubmit(values: Output) {
     setServerError(null);
     startTransition(async () => {
-      // code, type and discountValue are immutable on the API, so an edit
-      // sends only what may change.
       const result = discount
         ? await updateDiscountAction({
             id: discount.id,
@@ -72,6 +172,8 @@ export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?
             isActive: values.isActive,
             maxTotalUses: values.maxTotalUses,
             maxUsesPerCustomer: values.maxUsesPerCustomer,
+            scope: values.scope,
+            targetIds: values.targetIds,
           })
         : await createDiscountAction(values);
       if (!result?.data) {
@@ -106,8 +208,22 @@ export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?
                 description={discount ? "Codes cannot be changed." : undefined}
               />
             </div>
-            {/* Scope is omitted: the API accepts only all_products, so a
-                picker would offer choices every one of which 400s. */}
+            <SelectField form={form} name="scope" label="Applies to" options={SCOPE_OPTIONS} />
+            {scope !== "all_products" && (
+              <Controller
+                control={form.control}
+                name="targetIds"
+                render={({ field, fieldState }) => (
+                  <TargetPicker
+                    scope={scope}
+                    lists={lists}
+                    value={field.value ?? []}
+                    onChange={field.onChange}
+                    error={fieldState.error?.message}
+                  />
+                )}
+              />
+            )}
             <SelectField form={form} name="type" label="Type" options={TYPE_OPTIONS} />
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
@@ -153,14 +269,14 @@ export function DiscountFormDialog({ discount, open, onOpenChange }: { discount?
   );
 }
 
-export function CreateDiscountButton() {
+export function CreateDiscountButton({ lists }: { lists: DiscountTargetLists }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus /> New discount
       </Button>
-      <DiscountFormDialog open={open} onOpenChange={setOpen} />
+      <DiscountFormDialog open={open} onOpenChange={setOpen} lists={lists} />
     </>
   );
 }
