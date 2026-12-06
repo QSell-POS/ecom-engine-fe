@@ -1,4 +1,4 @@
-export type PaymentGateway = "ESEWA" | "KHALTI";
+export type PaymentGateway = "esewa" | "khalti";
 export type GatewayEnvironment = "sandbox" | "production";
 
 export type StorePaymentConfigView = {
