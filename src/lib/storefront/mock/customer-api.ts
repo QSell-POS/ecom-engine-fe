@@ -206,6 +206,14 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
       return buildCart(load());
     },
 
+    async previewDiscount({ discountCode }) {
+      await wait();
+      if (discountCode.toUpperCase() === "DEMO10") {
+        return { valid: true as const, code: "DEMO10", name: "Demo 10% off", type: "percentage", amount: 100 };
+      }
+      return { valid: false as const, error: "This discount code is not valid" };
+    },
+
     async addToCart({ productId, quantity }) {
       await wait();
       return update((state) => {

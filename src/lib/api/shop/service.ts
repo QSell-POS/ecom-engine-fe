@@ -64,6 +64,14 @@ export async function placeShopOrder(data: PlaceOrderPayload, idempotencyKey?: s
   });
 }
 
+export type DiscountPreviewResult =
+  | { valid: true; code: string; name: string; type: string; amount: number }
+  | { valid: false; error: string };
+
+export async function previewDiscount(data: { discountCode: string; items: { productId: string; quantity: number }[] }) {
+  return apiClient<DiscountPreviewResult>("/orders/discount-preview", { method: "POST", body: data, auth: "customer" });
+}
+
 /**
  * No body. Cancellable only while pending or confirmed — later is a 409
  * (NOT_CANCELLABLE), and an order with a captured payment is ORDER_PAID.

@@ -10,6 +10,7 @@ import {
   getShopSessionAction,
   initiatePaymentAction,
   placeOrderAction,
+  previewDiscountAction,
   removeFromCartAction,
   saveAddressAction,
   shopLoginAction,
@@ -202,6 +203,11 @@ export function createLiveCustomerApi(): CustomerApi {
     async getCart() {
       const session = unwrap(await getShopSessionAction({}), "Couldn't load your cart.");
       return mapCart(session.cart);
+    },
+
+    async previewDiscount(input) {
+      const result = unwrap(await previewDiscountAction(input), "Couldn't validate the discount code.");
+      return result.result;
     },
 
     async addToCart({ productId, quantity }) {
