@@ -104,7 +104,10 @@ async function requestStoreHost(): Promise<string | undefined> {
 }
 
 async function authHeaders(auth: ApiAuth, override?: string, storeHost?: string): Promise<Record<string, string>> {
-  if (auth === "public") return {};
+  if (auth === "public") {
+    if (override) return { Authorization: `Bearer ${override}` };
+    return {};
+  }
 
   // The owner token stands alone: admin routes and /api-keys authenticate the
   // tenant from the JWT. Sending x-api-key as well gets the request rejected
