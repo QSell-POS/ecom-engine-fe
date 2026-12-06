@@ -28,7 +28,7 @@ type GatewayInfo = {
 
 const GATEWAYS: GatewayInfo[] = [
   {
-    id: "ESEWA",
+    id: "esewa",
     name: "eSewa",
     description: "Accept payments via eSewa ePay. Customers are redirected to eSewa to complete the payment.",
     fields: [
@@ -37,7 +37,7 @@ const GATEWAYS: GatewayInfo[] = [
     ],
   },
   {
-    id: "KHALTI",
+    id: "khalti",
     name: "Khalti",
     description: "Accept payments via Khalti ePayment. Customers are redirected to Khalti to complete the payment.",
     fields: [

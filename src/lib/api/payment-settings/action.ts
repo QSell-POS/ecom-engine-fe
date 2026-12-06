@@ -6,7 +6,7 @@ import { authActionClient } from "@/lib/safe-action";
 import { createPaymentSetting, deletePaymentSetting, updatePaymentSetting } from "./service";
 import { PAYMENT_SETTINGS_TAG } from "./constants";
 
-const GatewayEnum = z.enum(["ESEWA", "KHALTI"]);
+const GatewayEnum = z.enum(["esewa", "khalti"]);
 const EnvironmentEnum = z.enum(["sandbox", "production"]);
 
 const CreateSchema = z.object({
