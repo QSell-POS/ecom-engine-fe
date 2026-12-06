@@ -1,5 +1,6 @@
 import {
   Boxes,
+  Crown,
   Images,
   CreditCard,
   Database,
@@ -100,7 +101,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Account",
-    items: [{ label: "Your account", href: ROUTES.account, icon: UserRound }],
+    items: [
+      { label: "Subscription", href: ROUTES.subscription, icon: Crown },
+      { label: "Your account", href: ROUTES.account, icon: UserRound },
+    ],
   },
 ];
 
