@@ -71,6 +71,10 @@ export interface CatalogApi {
  */
 export interface CustomerApi {
   getCart(): Promise<Cart>;
+  /** Validates a discount code against the given items and returns the savings or an error. */
+  previewDiscount(input: { discountCode: string; items: { productId: string; quantity: number }[] }): Promise<
+    { valid: true; code: string; name: string; type: string; amount: number } | { valid: false; error: string }
+  >;
   /** `productId` only — the catalog has no variants. */
   addToCart(input: { productId: string; quantity: number }): Promise<Cart>;
   /** `quantity` is the new absolute amount; the API itself takes a signed delta. */

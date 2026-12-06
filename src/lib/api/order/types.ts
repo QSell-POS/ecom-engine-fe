@@ -52,6 +52,7 @@ export type OrderItem = {
   attributesSnapshot?: Record<string, string> | null;
   /** Number when freshly computed, decimal string when read back. */
   priceSnapshot: Decimal | number;
+  discountAmount?: Decimal | number;
 };
 
 /** Derived by the API from the order's payment attempts (and, for COD, its delivery). */
@@ -89,6 +90,8 @@ export type Order = {
   items?: OrderItem[];
   subtotalAmount: Decimal | number;
   discountAmount?: Decimal | number;
+  discountCodeSnapshot?: string | null;
+  discountNameSnapshot?: string | null;
   deliveryCharge?: Decimal | number;
   totalAmount: Decimal | number;
   /** Paid back through completed returns. */

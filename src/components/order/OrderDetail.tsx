@@ -72,7 +72,7 @@ export function OrderDetail({ order }: { order: Order }) {
         <DetailFields
           items={[
             ["Subtotal", formatMoney(order.subtotalAmount)],
-            ["Discount", toAmount(order.discountAmount) > 0 ? `− ${formatMoney(order.discountAmount)}` : null],
+            ["Discount", toAmount(order.discountAmount) > 0 ? <span key="discount">− {formatMoney(order.discountAmount)}{order.discountCodeSnapshot && <span className="ml-1 font-mono text-xs text-muted-foreground">({order.discountCodeSnapshot})</span>}</span> : null],
             ["Delivery", order.deliveryCharge === undefined ? null : formatMoney(order.deliveryCharge)],
             ["Total", <span key="total" className="font-semibold">{formatMoney(order.totalAmount)}</span>],
             ["Refunded", toAmount(order.refundedAmount) > 0 ? `− ${formatMoney(order.refundedAmount)}` : null],

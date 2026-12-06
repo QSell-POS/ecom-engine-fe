@@ -23,6 +23,7 @@ import {
   initiatePayment,
   loginShopCustomer,
   placeShopOrder,
+  previewDiscount,
   registerShopCustomer,
   removeCartItem,
   removeWishlistItem,
@@ -113,6 +114,15 @@ export const placeOrderAction = customerActionClient
     updateTag(SHOP_ORDERS_TAG);
     return { order };
   });
+
+const DiscountPreviewSchema = z.object({
+  discountCode: z.string().min(1, "Enter a discount code"),
+  items: z.array(z.object({ productId: z.uuid(), quantity: z.coerce.number().int().positive() })).min(1),
+});
+
+export const previewDiscountAction = customerActionClient.inputSchema(DiscountPreviewSchema).action(async ({ parsedInput }) => {
+  return { result: await previewDiscount(parsedInput) };
+});
 
 export const cancelOrderAction = customerActionClient.inputSchema(IdSchema).action(async ({ parsedInput }) => {
   const order = await cancelShopOrder(parsedInput.id);

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Lock, Package, ShoppingBag } from "lucide-react";
+import { Check, Lock, Package, ShoppingBag, Tag, X } from "lucide-react";
 import { getDeliveryQuoteAction } from "@/lib/api/delivery-rate/action";
 import { paymentMethodLabel } from "@/lib/api/order/types";
 import { estimatedShipping } from "@/lib/storefront/checkout";
@@ -72,6 +72,11 @@ export function CheckoutView() {
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("cod");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [discountCode, setDiscountCode] = useState("");
+  const [discountApplying, setDiscountApplying] = useState(false);
+  const [discountResult, setDiscountResult] = useState<
+    { valid: true; code: string; name: string; type: string; amount: number } | { valid: false; error: string } | null
+  >(null);
 
   useEffect(() => {
     if (!customer) return;
@@ -107,12 +112,34 @@ export function CheckoutView() {
   }
 
   const shipping = quote?.cost ?? 0;
-  const total = cart.subtotal + shipping;
+  const discountAmount = discountResult?.valid ? discountResult.amount : 0;
+  const total = cart.subtotal - discountAmount + shipping;
 
   function onAddressSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setNewAddress({ ...readAddress(form, "ship-"), id: "", isDefault: false });
+  }
+
+  async function applyDiscount() {
+    if (!cart || !discountCode.trim()) return;
+    setDiscountApplying(true);
+    try {
+      const result = await api.previewDiscount({
+        discountCode: discountCode.trim(),
+        items: cart.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      });
+      setDiscountResult(result);
+    } catch {
+      setDiscountResult({ valid: false, error: "Couldn't validate the discount code. Try again." });
+    } finally {
+      setDiscountApplying(false);
+    }
+  }
+
+  function removeDiscount() {
+    setDiscountCode("");
+    setDiscountResult(null);
   }
 
   async function submit() {
@@ -140,6 +167,7 @@ export function CheckoutView() {
         addressId: resolvedAddressId,
         items: cart.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
         paymentMethod,
+        discountCode: discountResult?.valid ? discountResult.code : undefined,
       });
 
       if (paymentMethod !== "cod") {
@@ -216,6 +244,41 @@ export function CheckoutView() {
             </div>
           </Step>
 
+          <section className="space-y-3 border-b border-(--sf-line) pb-8">
+            <h2 className="flex items-center gap-3 text-lg font-medium">
+              <Tag className="size-5" />
+              Discount code
+            </h2>
+            {discountResult?.valid ? (
+              <div className="flex items-center justify-between gap-3 rounded-(--sf-radius) border border-(--sf-primary) bg-(--sf-surface) p-3 text-sm">
+                <div>
+                  <span className="font-mono font-medium">{discountResult.code}</span>
+                  <span className="text-(--sf-muted)"> — {discountResult.name}</span>
+                  <span className="ml-2 font-semibold text-(--sf-primary)">−{formatMoney(discountResult.amount, currency)}</span>
+                </div>
+                <button type="button" onClick={removeDiscount} className="text-(--sf-muted) hover:text-(--sf-text)" aria-label="Remove discount">
+                  <X className="size-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={discountCode}
+                  onChange={(e) => { setDiscountCode(e.target.value.toUpperCase()); setDiscountResult(null); }}
+                  placeholder="Enter code"
+                  className="flex-1 rounded-(--sf-radius) border border-(--sf-line) bg-transparent px-3 py-2 text-sm font-mono uppercase placeholder:text-(--sf-muted) placeholder:normal-case focus:border-(--sf-text) focus:outline-none"
+                />
+                <button type="button" onClick={applyDiscount} disabled={discountApplying || !discountCode.trim()} className="sf-btn sf-btn-secondary sf-btn-sm whitespace-nowrap">
+                  {discountApplying ? <Spinner className="size-3.5" /> : "Apply"}
+                </button>
+              </div>
+            )}
+            {discountResult && !discountResult.valid && (
+              <p className="text-xs text-(--sf-sale)">{discountResult.error}</p>
+            )}
+          </section>
+
           {error && <p className="rounded-(--sf-radius) border border-(--sf-sale) p-3 text-sm text-(--sf-sale)">{error}</p>}
           <button type="button" onClick={submit} disabled={pending || !address} className="sf-btn sf-btn-primary sf-btn-block min-h-13! text-base!">
             {pending ? <Spinner /> : <Lock className="size-4" />}
@@ -243,6 +306,12 @@ export function CheckoutView() {
           </ul>
           <dl className="space-y-2.5 border-t border-(--sf-line) pt-4 text-sm">
             <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{formatMoney(cart.subtotal, currency)}</dd></div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-(--sf-primary)">
+                <dt>Discount <span className="font-mono text-xs">({discountResult?.valid ? discountResult.code : ""})</span></dt>
+                <dd className="tabular-nums">−{formatMoney(discountAmount, currency)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt>Shipping</dt>
               <dd className="tabular-nums">{!address ? "—" : quote === null ? <Spinner className="size-3.5" /> : quote.unavailable ? "Unavailable" : shipping === 0 ? "Free" : formatMoney(shipping, currency)}</dd>
