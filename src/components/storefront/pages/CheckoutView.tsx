@@ -14,6 +14,22 @@ import { useStoreHref, useStorefront } from "../store-context";
 import { CartSkeleton } from "./CartView";
 import { AddressFields, formatAddress, readAddress } from "./forms";
 
+function submitGatewayForm(action: string, fields: Record<string, string>) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = action;
+  form.style.display = "none";
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
 const PAYMENT_METHODS: { id: CheckoutPaymentMethod; label: string; description: string }[] = [
   { id: "cod", label: "Cash on delivery", description: "Pay when it arrives" },
   { id: "esewa", label: "eSewa", description: "Redirects to eSewa to pay" },
@@ -171,10 +187,17 @@ export function CheckoutView() {
       });
 
       if (paymentMethod !== "cod") {
-        const { redirectUrl } = await api.initiatePayment(order.id);
+        const initiation = await api.initiatePayment(order.id);
         setCart({ ...cart, lines: [], itemCount: 0, subtotal: 0 });
-        if (redirectUrl.startsWith("/")) router.push(href(redirectUrl));
-        else window.location.href = redirectUrl;
+
+        if (initiation.formAction && initiation.formFields) {
+          submitGatewayForm(initiation.formAction, initiation.formFields);
+          return;
+        }
+
+        const url = initiation.redirectUrl ?? "";
+        if (url.startsWith("/")) router.push(href(url));
+        else window.location.href = url;
         return;
       }
 

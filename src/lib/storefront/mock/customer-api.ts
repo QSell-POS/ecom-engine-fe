@@ -467,7 +467,18 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
           if (order) order.status = "confirmed";
         }
       });
-      return { redirectUrl: `/checkout/success?order=${orderId}` };
+      return { redirectUrl: `/checkout/success?order=${orderId}`, formAction: undefined, formFields: undefined };
+    },
+
+    async retryPayment(orderId) {
+      await wait();
+      update((state) => {
+        for (const user of state.users) {
+          const order = user.orders.find((o) => o.id === orderId);
+          if (order) order.status = "confirmed";
+        }
+      });
+      return { redirectUrl: `/checkout/success?order=${orderId}`, formAction: undefined, formFields: undefined };
     },
 
     async submitReview({ productId, rating, comment }) {
