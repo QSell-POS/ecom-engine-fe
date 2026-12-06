@@ -9,7 +9,7 @@ export const MODULES = {
   brands: ["view", "manage"],
   inventory: ["view", "adjust"],
   orders: ["view", "update"],
-  payments: ["view"],
+  payments: ["view", "manage"],
   customers: ["view", "create", "update", "delete"],
   reviews: ["view", "moderate", "delete"],
   discounts: ["view", "manage"],

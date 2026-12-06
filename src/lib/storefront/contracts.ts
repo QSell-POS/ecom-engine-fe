@@ -99,7 +99,17 @@ export interface CustomerApi {
   /** Creates the order. cod orders are placed outright; esewa/khalti need a follow-up redirect — see `initiatePayment`. */
   placeOrder(input: { addressId: string; items: { productId: string; quantity: number }[]; paymentMethod: CheckoutPaymentMethod; discountCode?: string }): Promise<Order>;
   /** Where to send the shopper for esewa/khalti. Never called for cod. */
-  initiatePayment(orderId: string): Promise<{ redirectUrl: string }>;
+  initiatePayment(orderId: string): Promise<{
+    redirectUrl: string | null;
+    formAction?: string;
+    formFields?: Record<string, string>;
+  }>;
+  /** Retry a failed payment: creates a new payment row and initiates again. */
+  retryPayment(orderId: string): Promise<{
+    redirectUrl: string | null;
+    formAction?: string;
+    formFields?: Record<string, string>;
+  }>;
   /** Only while `pending` or `confirmed`; later statuses reject it. */
   cancelOrder(orderId: string): Promise<Order>;
   /** The order's returns, and whether (and how much) can still be returned. Storefront orders, delivered, within the return window. */

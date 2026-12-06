@@ -9,6 +9,7 @@ import {
   getShopOrdersAction,
   getShopSessionAction,
   initiatePaymentAction,
+  retryPaymentAction,
   placeOrderAction,
   previewDiscountAction,
   removeFromCartAction,
@@ -298,8 +299,15 @@ export function createLiveCustomerApi(): CustomerApi {
     },
 
     async initiatePayment(orderId) {
-      const result = await initiatePaymentAction({ id: orderId });
-      return unwrap(result, "Couldn't start the payment.").initiation;
+      const result = unwrap(await initiatePaymentAction({ id: orderId }), "Couldn't start the payment.");
+      const { redirectUrl, formAction, formFields } = result.initiation;
+      return { redirectUrl, formAction, formFields };
+    },
+
+    async retryPayment(orderId) {
+      const result = unwrap(await retryPaymentAction({ id: orderId }), "Couldn't retry the payment.");
+      const { redirectUrl, formAction, formFields } = result.initiation;
+      return { redirectUrl, formAction, formFields };
     },
 
     async cancelOrder(orderId) {

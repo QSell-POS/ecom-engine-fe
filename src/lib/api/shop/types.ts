@@ -57,12 +57,19 @@ export type ShopWishlistItem = {
 };
 
 /**
- * POST /payments/:orderId/initiate and /retry. Both gateways are a plain
- * browser redirect — send the shopper to `redirectUrl`. There is no
- * `paymentUrl`, `paymentId`, `method` or form to post.
+ * POST /payments/:orderId/initiate and /retry.
+ *
+ * Khalti returns a `redirectUrl` the shopper is sent to.
+ * eSewa ePay v2 returns `formAction` + `formFields` — the frontend builds a
+ * hidden form and POSTs the shopper to eSewa's payment page.
+ * At least one of `redirectUrl` or `formAction` is always present.
  */
 export type PaymentInitiation = {
-  redirectUrl: string;
+  redirectUrl: string | null;
+  /** eSewa ePay v2: the gateway URL to POST the form to. */
+  formAction?: string;
+  /** eSewa ePay v2: hidden form fields including the HMAC signature. */
+  formFields?: Record<string, string>;
   /** Khalti only. */
   details?: { pidx?: string; expiresAt?: string; expiresIn?: number };
 };

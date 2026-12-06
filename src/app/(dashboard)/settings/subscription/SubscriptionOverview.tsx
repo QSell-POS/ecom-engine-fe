@@ -1,12 +1,16 @@
 "use client";
 
+import { useState } from "react";
+import { toast } from "sonner";
 import type { ResolvedEntitlement, SubscriptionPlan, TenantSubscription, UsageMeter } from "@/lib/api/subscription/types";
 import { ENTITLEMENT_LABELS } from "@/lib/api/subscription/constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { ArrowUpCircle, Check, Crown, Infinity } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { ArrowUpCircle, Check, Crown, Infinity, Loader2 } from "lucide-react";
 
 function statusColor(status: string) {
   switch (status) {
@@ -100,6 +104,7 @@ export function SubscriptionOverview({
   const plan = subscription?.plan;
   const numericEntitlements = entitlements.filter((e) => e.ruleType === "numeric");
   const featureEntitlements = entitlements.filter((e) => e.ruleType !== "numeric");
+  const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlan | null>(null);
 
   return (
     <div className="space-y-6">
@@ -226,8 +231,8 @@ export function SubscriptionOverview({
                       )}
                     </div>
                     {!isCurrent && (
-                      <Button size="sm" variant="outline" className="w-full" disabled>
-                        Contact to upgrade
+                      <Button size="sm" variant="outline" className="w-full" onClick={() => setCheckoutPlan(p)}>
+                        {parseFloat(monthlyNpr?.amount ?? "0") > 0 ? "Upgrade" : "Switch plan"}
                       </Button>
                     )}
                   </div>
@@ -237,6 +242,155 @@ export function SubscriptionOverview({
           </CardContent>
         </Card>
       )}
+
+      {checkoutPlan && (
+        <SubscriptionCheckoutDialog
+          plan={checkoutPlan}
+          onClose={() => setCheckoutPlan(null)}
+        />
+      )}
     </div>
+  );
+}
+
+type PlatformPaymentGateway = "esewa" | "khalti";
+
+const PLATFORM_GATEWAYS: { id: PlatformPaymentGateway; name: string; description: string }[] = [
+  { id: "esewa", name: "eSewa", description: "Pay via eSewa digital wallet" },
+  { id: "khalti", name: "Khalti", description: "Pay via Khalti digital wallet" },
+];
+
+function SubscriptionCheckoutDialog({
+  plan,
+  onClose,
+}: {
+  plan: SubscriptionPlan;
+  onClose: () => void;
+}) {
+  const [gateway, setGateway] = useState<PlatformPaymentGateway>("esewa");
+  const [interval, setInterval] = useState<"monthly" | "yearly">("monthly");
+  const [pending, setPending] = useState(false);
+
+  const price = plan.prices.find((p) => p.currency === "NPR" && p.interval === interval);
+  const amount = price ? parseFloat(price.amount) : 0;
+  const isFree = amount === 0;
+
+  async function onPay() {
+    if (isFree) {
+      toast.info("Free plans are activated automatically. Contact support to switch plans.");
+      onClose();
+      return;
+    }
+
+    setPending(true);
+    try {
+      const response = await fetch("/api/platform/payments/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: plan.id, priceId: price?.id, gateway }),
+      });
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message ?? "Could not start payment. Please try again.");
+      }
+
+      const data = await response.json();
+
+      if (data.formAction && data.formFields) {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = data.formAction;
+        form.style.display = "none";
+        for (const [name, value] of Object.entries(data.formFields as Record<string, string>)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = value;
+          form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+
+      if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
+        return;
+      }
+
+      toast.error("Unexpected response from payment service.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not start payment. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Upgrade to {plan.name}</DialogTitle>
+          <DialogDescription>Choose a billing cycle and payment method to continue.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5 py-2">
+          <div className="space-y-2">
+            <Label className="text-sm font-medium">Billing cycle</Label>
+            <div className="grid grid-cols-2 gap-3">
+              {(["monthly", "yearly"] as const).map((iv) => {
+                const p = plan.prices.find((pr) => pr.currency === "NPR" && pr.interval === iv);
+                if (!p) return null;
+                return (
+                  <label
+                    key={iv}
+                    className={`flex cursor-pointer flex-col rounded-lg border p-3 text-sm transition-colors ${interval === iv ? "border-primary bg-primary/5" : "hover:border-muted-foreground/40"}`}
+                  >
+                    <input type="radio" name="interval" checked={interval === iv} onChange={() => setInterval(iv)} className="sr-only" />
+                    <span className="font-medium capitalize">{iv}</span>
+                    <span className="text-muted-foreground">{formatPrice(p.amount, "NPR")}</span>
+                    {p.trialDays > 0 && <span className="text-xs text-primary">{p.trialDays}-day free trial</span>}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {!isFree && (
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Pay with</Label>
+              <div className="grid grid-cols-2 gap-3">
+                {PLATFORM_GATEWAYS.map((gw) => (
+                  <label
+                    key={gw.id}
+                    className={`flex cursor-pointer flex-col rounded-lg border p-3 text-sm transition-colors ${gateway === gw.id ? "border-primary bg-primary/5" : "hover:border-muted-foreground/40"}`}
+                  >
+                    <input type="radio" name="gateway" checked={gateway === gw.id} onChange={() => setGateway(gw.id)} className="sr-only" />
+                    <span className="font-medium">{gw.name}</span>
+                    <span className="text-xs text-muted-foreground">{gw.description}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-lg border bg-muted/40 p-4">
+            <div className="flex items-center justify-between text-sm">
+              <span>{plan.name} ({interval})</span>
+              <span className="font-semibold">{formatPrice(String(amount), "NPR")}</span>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
+          <Button onClick={onPay} disabled={pending}>
+            {pending && <Loader2 className="animate-spin" />}
+            {isFree ? "Activate plan" : `Pay ${formatPrice(String(amount), "NPR")}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

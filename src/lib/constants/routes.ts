@@ -25,6 +25,7 @@ export const ROUTES = {
   staff: "/settings/staff",
   roles: "/settings/roles",
   auditLog: "/settings/audit-log",
+  paymentSettings: "/settings/payments",
   subscription: "/settings/subscription",
   account: "/settings/account",
 };

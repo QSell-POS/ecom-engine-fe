@@ -86,6 +86,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Store settings",
     items: [
+      { label: "Payment settings", href: ROUTES.paymentSettings, icon: CreditCard, permission: "payments:manage" },
       { label: "Store address", href: ROUTES.storeAddress, icon: Globe, permission: "settings:view" },
       { label: "API keys", href: ROUTES.apiKeys, icon: KeyRound, permission: "api_keys:manage" },
       { label: "Demo data", href: ROUTES.demoData, icon: Database, permission: "owner" },
