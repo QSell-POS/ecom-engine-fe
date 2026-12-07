@@ -69,18 +69,21 @@ export function LoginForm() {
 
 export function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
 
+  const planSlug = searchParams.get("plan") ?? undefined;
+
   const form = useForm({
     resolver: zodResolver(RegisterSchema),
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", email: "", password: "", planSlug },
   });
 
-  function onSubmit(values: { name: string; email: string; password: string }) {
+  function onSubmit(values: { name: string; email: string; password: string; planSlug?: string }) {
     setServerError(null);
     startTransition(async () => {
-      const result = await registerAction(values);
+      const result = await registerAction({ ...values, planSlug });
       if (!result?.data) {
         setServerError(result?.serverError ?? "Please check the highlighted fields.");
         return;
