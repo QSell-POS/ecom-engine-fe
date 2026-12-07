@@ -25,7 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <EntitlementProvider
         entitlements={entitlements ?? []}
         usage={usage ?? []}
-        planName={subscription?.plan?.name ?? null}
+        planName={subscription?.plan?.name ?? (entitlements && entitlements.length > 0 ? "Free" : null)}
       >
         {/* Fixed-height shell: the window never scrolls, AppScrollArea does.
             overflow-clip, not hidden: hidden boxes can still be scrolled by

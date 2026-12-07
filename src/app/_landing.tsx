@@ -8,6 +8,7 @@ import {
   Package, ShoppingCart, Users, MessageSquare, Star, Paintbrush,
   ArrowRight, Check, ExternalLink,
 } from "lucide-react";
+import type { SubscriptionPlan } from "@/lib/api/subscription/types";
 
 // ─── Animation presets ────────────────────────────────────────────────────────
 
@@ -127,50 +128,65 @@ const CURRENCY_META: Record<Currency, { symbol: string; label: string }> = {
   USD: { symbol: "$",   label: "USD" },
 };
 
-const PLANS = [
-  {
-    name: "Starter",
-    prices: {
-      yearly:  { NPR: "15,000", INR: "9,500",  USD: "109" },
-      monthly: { NPR: "1,500",  INR: "1,100",  USD: "13"  },
-    },
-    desc: "New stores getting off the ground.",
-    featured: false,
-    features: ["500 products", "All themes", "Orders & payments", "Customer management", "Email support"],
-  },
-  {
-    name: "Growth",
-    prices: {
-      yearly:  { NPR: "25,000", INR: "15,500", USD: "179" },
-      monthly: { NPR: "2,800",  INR: "1,800",  USD: "19"  },
-    },
-    desc: "Stores ready to scale.",
-    featured: true,
-    badge: "Most popular",
-    features: ["2,000 products", "All themes", "Meta chat inbox", "Reviews & ratings", "Discounts & codes", "Priority support"],
-  },
-  {
-    name: "Pro",
-    prices: {
-      yearly:  { NPR: "30,000", INR: "19,000", USD: "219" },
-      monthly: { NPR: "3,500",  INR: "2,200",  USD: "25"  },
-    },
-    desc: "High-volume, full control.",
-    featured: false,
-    features: ["Unlimited products", "Everything in Growth", "Multi-staff access", "API access", "Dedicated onboarding", "Phone support"],
-  },
-  {
-    name: "Custom",
-    prices: null,
-    desc: "Large businesses. Tailored to you.",
-    featured: false,
-    features: ["Everything in Pro", "Custom integrations", "SLA guarantee", "White-label option", "Dedicated account manager"],
-  },
-];
+const ENTITLEMENT_DISPLAY: Record<string, (v: number | null) => string> = {
+  max_products:       (v) => v === -1 ? "Unlimited products" : `${v} products`,
+  max_monthly_orders: (v) => v === -1 ? "Unlimited orders/mo" : `${v} orders/mo`,
+  max_staff_users:    (v) => v === -1 ? "Unlimited staff" : `${v} staff user${v === 1 ? "" : "s"}`,
+  max_customers:      (v) => v === -1 ? "Unlimited customers" : `${v} customers`,
+  media_storage_mb:   (v) => v === -1 ? "Unlimited storage" : `${v} MB storage`,
+};
+
+const BOOLEAN_DISPLAY: Record<string, string> = {
+  custom_domain: "Custom domain",
+  product_reviews: "Product reviews",
+  custom_roles_rbac: "Custom roles & RBAC",
+  audit_log_access: "Audit log access",
+  manual_order_creation: "Manual orders",
+};
+
+function planFeatures(plan: SubscriptionPlan): string[] {
+  const features: string[] = [];
+  for (const ent of plan.entitlements) {
+    if (ent.ruleType === "numeric" && ENTITLEMENT_DISPLAY[ent.key]) {
+      features.push(ENTITLEMENT_DISPLAY[ent.key](ent.valueNumeric));
+    }
+    if (ent.ruleType === "boolean" && ent.valueBoolean && BOOLEAN_DISPLAY[ent.key]) {
+      features.push(BOOLEAN_DISPLAY[ent.key]);
+    }
+    if (ent.key === "chat_channels" && ent.valueList?.length) {
+      features.push(`Chat: ${ent.valueList.join(", ")}`);
+    }
+    if (ent.key === "payment_gateways" && ent.valueList?.length) {
+      features.push(`${ent.valueList.length} payment gateway${ent.valueList.length > 1 ? "s" : ""}`);
+    }
+  }
+  return features.slice(0, 6);
+}
+
+function getPrice(plan: SubscriptionPlan, currency: Currency, interval: Billing): string | null {
+  const price = plan.prices.find((p) => p.currency === currency && p.interval === interval);
+  return price ? price.amount : null;
+}
+
+function formatAmount(amount: string): string {
+  const num = parseFloat(amount);
+  if (num === 0) return "0";
+  return num.toLocaleString();
+}
+
+function isFree(plan: SubscriptionPlan): boolean {
+  return plan.prices.every((p) => parseFloat(p.amount) === 0);
+}
+
+const HARDCODED_CUSTOM_PLAN = {
+  name: "Custom",
+  desc: "Large businesses. Tailored to you.",
+  features: ["Everything in Pro", "Custom integrations", "SLA guarantee", "White-label option", "Dedicated account manager"],
+};
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
-export function LandingPage() {
+export function LandingPage({ plans: apiPlans = [] }: { plans?: SubscriptionPlan[] }) {
   const [currency, setCurrency] = useState<Currency>("NPR");
   const [billing, setBilling]   = useState<Billing>("yearly");
   const { symbol } = CURRENCY_META[currency];
@@ -521,70 +537,108 @@ export function LandingPage() {
 
           <motion.div
             initial="hidden" whileInView="visible" viewport={{ once: true }} variants={stagger}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+            className={`grid grid-cols-1 sm:grid-cols-2 gap-5 ${apiPlans.length + 1 <= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
           >
-            {PLANS.map((plan) => (
-              <motion.div
-                key={plan.name}
-                variants={up}
-                className={`flex flex-col rounded-xl border p-6 ${
-                  plan.featured
-                    ? "bg-zinc-950 border-zinc-950 text-white"
-                    : "bg-white border-zinc-200 hover:border-zinc-300 transition-colors"
-                }`}
-              >
-                {"badge" in plan && plan.badge && (
-                  <span className={`text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded mb-4 w-fit ${
-                    plan.featured ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-600"
-                  }`}>{plan.badge}</span>
-                )}
-                <div className="text-base font-semibold mb-1">{plan.name}</div>
-                <p className={`text-xs leading-relaxed mb-5 ${plan.featured ? "text-zinc-400" : "text-zinc-500"}`}>{plan.desc}</p>
-                {plan.prices ? (
-                  <>
-                    <div className="flex items-baseline gap-2 mb-0.5">
-                      <div className="text-2xl font-semibold tracking-tight">
-                        {symbol}{plan.prices[billing][currency]}
-                      </div>
-                      {billing === "yearly" && (
-                        <span className={`text-xs line-through ${plan.featured ? "text-zinc-600" : "text-zinc-400"}`}>
-                          {symbol}{plan.prices.monthly[currency]}/mo
-                        </span>
-                      )}
-                    </div>
-                    <div className={`text-xs mb-6 ${plan.featured ? "text-zinc-500" : "text-zinc-400"}`}>
-                      per {billing === "yearly" ? "year" : "month"} · {currency}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-xl font-semibold tracking-tight mb-0.5">Let&apos;s talk</div>
-                    <div className={`text-xs mb-6 ${plan.featured ? "text-zinc-500" : "text-zinc-400"}`}>tailored to you</div>
-                  </>
-                )}
-                <div className={`h-px mb-5 ${plan.featured ? "bg-zinc-800" : "bg-zinc-100"}`} />
-                <ul className="space-y-2.5 flex-1">
-                  {plan.features.map(f => (
-                    <li key={f} className={`flex items-start gap-2 text-xs ${plan.featured ? "text-zinc-300" : "text-zinc-600"}`}>
-                      <Check className={`size-3.5 mt-0.5 shrink-0 ${plan.featured ? "text-white" : "text-zinc-900"}`} />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  href="/register"
-                  className={`mt-6 block text-center py-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                    plan.featured
-                      ? "bg-white text-zinc-950 hover:bg-zinc-100"
-                      : plan.prices === null
-                      ? "bg-zinc-950 text-white hover:bg-zinc-800"
-                      : "border border-zinc-200 text-zinc-700 hover:border-zinc-400"
+            {apiPlans.map((plan) => {
+              const featured = plan.slug === "growth";
+              const free = isFree(plan);
+              const amount = getPrice(plan, currency, billing);
+              const monthlyAmount = getPrice(plan, currency, "monthly");
+              const features = planFeatures(plan);
+
+              return (
+                <motion.div
+                  key={plan.id}
+                  variants={up}
+                  className={`flex flex-col rounded-xl border p-6 ${
+                    featured
+                      ? "bg-zinc-950 border-zinc-950 text-white"
+                      : "bg-white border-zinc-200 hover:border-zinc-300 transition-colors"
                   }`}
                 >
-                  {plan.prices === null ? "Contact us" : "Get started"}
-                </Link>
-              </motion.div>
-            ))}
+                  {featured && (
+                    <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded mb-4 w-fit bg-white/15 text-white">
+                      Most popular
+                    </span>
+                  )}
+                  <div className="text-base font-semibold mb-1">{plan.name}</div>
+                  <p className={`text-xs leading-relaxed mb-5 ${featured ? "text-zinc-400" : "text-zinc-500"}`}>
+                    {plan.description}
+                  </p>
+                  {free ? (
+                    <>
+                      <div className="text-2xl font-semibold tracking-tight mb-0.5">Free</div>
+                      <div className={`text-xs mb-6 ${featured ? "text-zinc-500" : "text-zinc-400"}`}>forever</div>
+                    </>
+                  ) : amount !== null ? (
+                    <>
+                      <div className="flex items-baseline gap-2 mb-0.5">
+                        <div className="text-2xl font-semibold tracking-tight">
+                          {symbol}{formatAmount(amount)}
+                        </div>
+                        {billing === "yearly" && monthlyAmount && (
+                          <span className={`text-xs line-through ${featured ? "text-zinc-600" : "text-zinc-400"}`}>
+                            {symbol}{formatAmount(monthlyAmount)}/mo
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-xs mb-6 ${featured ? "text-zinc-500" : "text-zinc-400"}`}>
+                        per {billing === "yearly" ? "year" : "month"} · {currency}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-xl font-semibold tracking-tight mb-0.5">—</div>
+                      <div className={`text-xs mb-6 ${featured ? "text-zinc-500" : "text-zinc-400"}`}>no price set</div>
+                    </>
+                  )}
+                  <div className={`h-px mb-5 ${featured ? "bg-zinc-800" : "bg-zinc-100"}`} />
+                  <ul className="space-y-2.5 flex-1">
+                    {features.map((f) => (
+                      <li key={f} className={`flex items-start gap-2 text-xs ${featured ? "text-zinc-300" : "text-zinc-600"}`}>
+                        <Check className={`size-3.5 mt-0.5 shrink-0 ${featured ? "text-white" : "text-zinc-900"}`} />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href={`/register?plan=${plan.slug}`}
+                    className={`mt-6 block text-center py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                      featured
+                        ? "bg-white text-zinc-950 hover:bg-zinc-100"
+                        : "border border-zinc-200 text-zinc-700 hover:border-zinc-400"
+                    }`}
+                  >
+                    {free ? "Start free" : "Get started"}
+                  </Link>
+                </motion.div>
+              );
+            })}
+            {/* Static "Custom" card */}
+            <motion.div
+              variants={up}
+              className="flex flex-col rounded-xl border p-6 bg-white border-zinc-200 hover:border-zinc-300 transition-colors"
+            >
+              <div className="text-base font-semibold mb-1">{HARDCODED_CUSTOM_PLAN.name}</div>
+              <p className="text-xs leading-relaxed mb-5 text-zinc-500">{HARDCODED_CUSTOM_PLAN.desc}</p>
+              <div className="text-xl font-semibold tracking-tight mb-0.5">Let&apos;s talk</div>
+              <div className="text-xs mb-6 text-zinc-400">tailored to you</div>
+              <div className="h-px mb-5 bg-zinc-100" />
+              <ul className="space-y-2.5 flex-1">
+                {HARDCODED_CUSTOM_PLAN.features.map((f) => (
+                  <li key={f} className="flex items-start gap-2 text-xs text-zinc-600">
+                    <Check className="size-3.5 mt-0.5 shrink-0 text-zinc-900" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/register"
+                className="mt-6 block text-center py-2.5 rounded-lg text-xs font-semibold transition-colors bg-zinc-950 text-white hover:bg-zinc-800"
+              >
+                Contact us
+              </Link>
+            </motion.div>
           </motion.div>
 
           <p className="mt-5 text-xs text-zinc-400">Annual billing saves ~20% vs monthly. Exclusive of applicable taxes. No setup fee. No transaction fee.</p>
