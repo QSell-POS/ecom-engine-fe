@@ -8,7 +8,7 @@ import { Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { SelectField, SwitchField, TextField } from "@/components/common/FormFields";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ServerErrorAlert } from "@/components/subscription/ServerErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +25,9 @@ import { CreateDiscountSchema } from "@/lib/api/discount/validation";
 import type { Product } from "@/lib/api/product/types";
 import type { Category } from "@/lib/api/category/types";
 import type { Brand } from "@/lib/api/brand/types";
+import { CapacityGate } from "@/components/subscription/EntitlementProvider";
+import { UpgradePrompt } from "@/components/subscription/UpgradePrompt";
+import { ENTITLEMENT_KEYS } from "@/lib/api/subscription/constants";
 
 type FormInput = z.input<typeof CreateDiscountSchema>;
 type FormOutput = z.output<typeof CreateDiscountSchema>;
@@ -357,11 +360,7 @@ export function DiscountFormDialog({
               </div>
               <TextField form={form} name="description" label="Internal note" optional multiline />
               <SwitchField form={form} name="isActive" label="Active" description="Turn off to retire the code without deleting it." />
-              {serverError && (
-                <Alert variant="destructive">
-                  <AlertDescription>{serverError}</AlertDescription>
-                </Alert>
-              )}
+              <ServerErrorAlert error={serverError} />
             </FieldGroup>
           </form>
         </div>
@@ -383,11 +382,11 @@ export function DiscountFormDialog({
 export function CreateDiscountButton({ lists }: { lists: DiscountTargetLists }) {
   const [open, setOpen] = useState(false);
   return (
-    <>
+    <CapacityGate entitlement={ENTITLEMENT_KEYS.MAX_ACTIVE_DISCOUNTS} fallback={<UpgradePrompt message="You've reached your active discount limit." />}>
       <Button onClick={() => setOpen(true)}>
         <Plus /> New discount
       </Button>
       <DiscountFormDialog open={open} onOpenChange={setOpen} lists={lists} />
-    </>
+    </CapacityGate>
   );
 }

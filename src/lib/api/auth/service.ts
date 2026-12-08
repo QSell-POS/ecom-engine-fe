@@ -1,7 +1,7 @@
 import "server-only";
 import { apiClient } from "@/lib/api/client";
 import type { LoginPayload, RegisterPayload } from "./dto";
-import type { LoginResponse, RegisterResponse, Tenant, TenantSession } from "./types";
+import type { LoginResponse, PendingUpgrade, RegisterResponse, Tenant, TenantSession } from "./types";
 import { TENANT_TAG } from "./constants";
 
 /**
@@ -14,9 +14,9 @@ export async function loginTenant(data: LoginPayload): Promise<TenantSession> {
   return { tenant: response.tenant, accessToken: response.accessToken };
 }
 
-export async function registerTenant(data: RegisterPayload): Promise<TenantSession> {
-  const { accessToken, ...tenant } = await apiClient<RegisterResponse>("/tenant/register", { method: "POST", body: data, auth: "public" });
-  return { tenant, accessToken };
+export async function registerTenant(data: RegisterPayload): Promise<TenantSession & { pendingUpgrade?: PendingUpgrade | null }> {
+  const { accessToken, pendingUpgrade, ...tenant } = await apiClient<RegisterResponse>("/tenant/register", { method: "POST", body: data, auth: "public" });
+  return { tenant, accessToken, pendingUpgrade };
 }
 
 /** The signed-in tenant. Throws ApiError 401 when the token is missing or stale. */

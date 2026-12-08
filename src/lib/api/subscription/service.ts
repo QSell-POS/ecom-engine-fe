@@ -3,13 +3,14 @@ import { apiClient } from "@/lib/api/client";
 import type {
   AssignPlanPayload,
   CreatePlanPayload,
+  CreateTenantPayload,
   ResolvedEntitlement,
   SubscriptionPlan,
   TenantSubscription,
   UpdatePlanPayload,
   UsageMeter,
 } from "./types";
-import { ENTITLEMENTS_TAG, PLANS_TAG, SUBSCRIPTION_TAG, USAGE_TAG } from "./constants";
+import { ENTITLEMENTS_TAG, PLANS_TAG, SUBSCRIPTION_TAG, TENANTS_TAG, USAGE_TAG } from "./constants";
 
 // ===================== Public (no auth) =====================
 
@@ -66,6 +67,33 @@ export async function listTenants(token: string, params?: { page?: number; limit
   if (params?.search) qs.set("search", params.search);
   const query = qs.toString() ? `?${qs}` : "?limit=50";
   return apiClient<import("@/lib/api/subscription/grid").TenantRow[]>(`/platform/plans/tenants/list${query}`, {
+    auth: "public",
+    token,
+    tags: [TENANTS_TAG],
+  });
+}
+
+export async function createTenant(data: CreateTenantPayload, token: string) {
+  return apiClient<import("@/lib/api/subscription/grid").TenantRow>("/platform/tenants", {
+    method: "POST",
+    body: data,
+    auth: "public",
+    token,
+  });
+}
+
+export async function updateTenantStatus(id: string, isActive: boolean, token: string) {
+  return apiClient<import("@/lib/api/subscription/grid").TenantRow>(`/platform/tenants/${id}/status`, {
+    method: "PATCH",
+    body: { isActive },
+    auth: "public",
+    token,
+  });
+}
+
+export async function deleteTenant(id: string, token: string) {
+  return apiClient<{ id: string; status: string; deletedAt: string }>(`/platform/tenants/${id}`, {
+    method: "DELETE",
     auth: "public",
     token,
   });

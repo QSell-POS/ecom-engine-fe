@@ -7,9 +7,14 @@ export const actionClient = createSafeActionClient({
     console.error("Action error:", error);
 
     if (error instanceof ApiError) {
-      const errors = error.data as { errors?: Record<string, string[]> } | undefined;
-      const details = errors?.errors
-        ? Object.entries(errors.errors)
+      const body = error.data as { error?: string; errors?: Record<string, string[]> } | undefined;
+
+      if (body?.error === "PLAN_LIMIT_EXCEEDED" || body?.error === "FEATURE_NOT_AVAILABLE") {
+        return `[PLAN_LIMIT] ${error.message}`;
+      }
+
+      const details = body?.errors
+        ? Object.entries(body.errors)
             .flatMap(([field, messages]) => messages.map((message) => `${field}: ${message}`))
             .join("; ")
         : "";

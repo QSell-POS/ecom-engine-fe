@@ -4,14 +4,14 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import { getPlatformToken } from "@/lib/api/subscription/action";
-import { getAllPlans } from "@/lib/api/subscription/service";
+import { getAllPlans, listTenants } from "@/lib/api/subscription/service";
 import { AssignPlanForm } from "./AssignPlanForm";
 
 export default async function AssignPlanPage() {
   const token = await getPlatformToken();
   if (!token) redirect("/platform/login");
 
-  const plans = await getAllPlans(token);
+  const [plans, tenants] = await Promise.all([getAllPlans(token), listTenants(token)]);
 
   return (
     <>
@@ -27,7 +27,7 @@ export default async function AssignPlanPage() {
           </Button>
         }
       />
-      <AssignPlanForm plans={plans} />
+      <AssignPlanForm plans={plans} tenants={tenants} />
     </>
   );
 }

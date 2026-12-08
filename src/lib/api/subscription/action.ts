@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiClient } from "@/lib/api/client";
 import { updateTag } from "next/cache";
-import type { AssignPlanPayload, CreatePlanPayload, SubscriptionPlan, TenantSubscription, UpdatePlanPayload } from "./types";
-import { PLANS_TAG } from "./constants";
+import type { AssignPlanPayload, CreatePlanPayload, CreateTenantPayload, SubscriptionPlan, TenantSubscription, UpdatePlanPayload } from "./types";
+import { PLANS_TAG, TENANTS_TAG } from "./constants";
 
 const PLATFORM_TOKEN_COOKIE = "ee_platform_token";
 
@@ -84,4 +84,41 @@ export async function assignPlanAction(data: AssignPlanPayload) {
   });
   updateTag(PLANS_TAG);
   return sub;
+}
+
+// ===================== Platform tenant lifecycle =====================
+
+export async function createTenantAction(data: CreateTenantPayload) {
+  const token = await requirePlatformToken();
+  const tenant = await apiClient<unknown>("/platform/tenants", {
+    method: "POST",
+    body: data,
+    auth: "public",
+    token,
+  });
+  updateTag(TENANTS_TAG);
+  return tenant;
+}
+
+export async function updateTenantStatusAction(id: string, isActive: boolean) {
+  const token = await requirePlatformToken();
+  const tenant = await apiClient<unknown>(`/platform/tenants/${id}/status`, {
+    method: "PATCH",
+    body: { isActive },
+    auth: "public",
+    token,
+  });
+  updateTag(TENANTS_TAG);
+  return tenant;
+}
+
+export async function deleteTenantAction(id: string) {
+  const token = await requirePlatformToken();
+  const result = await apiClient<unknown>(`/platform/tenants/${id}`, {
+    method: "DELETE",
+    auth: "public",
+    token,
+  });
+  updateTag(TENANTS_TAG);
+  return result;
 }

@@ -1,4 +1,5 @@
 export const PLANS_TAG = "plans";
+export const TENANTS_TAG = "tenants";
 export const SUBSCRIPTION_TAG = "subscription";
 export const ENTITLEMENTS_TAG = "entitlements";
 export const USAGE_TAG = "usage";

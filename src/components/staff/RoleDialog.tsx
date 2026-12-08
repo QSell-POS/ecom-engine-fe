@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ServerErrorAlert } from "@/components/subscription/ServerErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -72,11 +72,7 @@ function RoleForm({ mode, onDone }: { mode: RoleDialogMode; onDone: (saved: bool
         </div>
       )}
       <PermissionMatrix value={permissions} onChange={setPermissions} readOnly={readOnly} />
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <ServerErrorAlert error={error} />
       <DialogFooter>
         <Button variant="outline" onClick={() => onDone(false)} disabled={isPending}>
           {readOnly ? "Close" : "Cancel"}

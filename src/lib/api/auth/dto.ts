@@ -5,4 +5,5 @@ export type RegisterPayload = {
   email: string;
   password: string;
   planSlug?: string;
+  gateway?: "esewa" | "khalti";
 };

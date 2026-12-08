@@ -8,7 +8,7 @@ import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SelectField, SwitchField, TextField } from "@/components/common/FormFields";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ServerErrorAlert } from "@/components/subscription/ServerErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
@@ -16,6 +16,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { createStaffAction, updateStaffAction } from "@/lib/api/rbac/action";
 import { CreateStaffSchema } from "@/lib/api/rbac/validation";
 import type { Role, StaffMember } from "@/lib/api/rbac/types";
+import { CapacityGate } from "@/components/subscription/EntitlementProvider";
+import { UpgradePrompt } from "@/components/subscription/UpgradePrompt";
+import { ENTITLEMENT_KEYS } from "@/lib/api/subscription/constants";
 
 const EditSchema = z.object({
   name: z.string().trim().min(1, "Enter their name").max(120),
@@ -60,11 +63,7 @@ function CreateForm({ roles, onDone }: { roles: Role[]; onDone: () => void }) {
           <TextField form={form} name="email" label="Email" type="email" autoComplete="off" />
           <TextField form={form} name="password" label="Temporary password" type="text" autoComplete="new-password" description="At least 8 characters." />
           <SelectField form={form} name="roleId" label="Role" options={roleOptions(roles)} placeholder="Choose a role" />
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          <ServerErrorAlert error={error} />
         </FieldGroup>
       </form>
       <DialogFooter>
@@ -112,11 +111,7 @@ function EditForm({ staff, roles, onDone }: { staff: StaffMember; roles: Role[];
           <SelectField form={form} name="roleId" label="Role" options={roleOptions(roles)} />
           <SwitchField form={form} name="isActive" label="Can sign in" description="Turning this off signs them out on their next click." />
           <TextField form={form} name="password" label="New password" optional type="text" autoComplete="new-password" description="Leave blank to keep their current password." />
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          <ServerErrorAlert error={error} />
         </FieldGroup>
       </form>
       <DialogFooter>
@@ -151,11 +146,11 @@ export function StaffDialog({ open, onOpenChange, roles, staff }: { open: boolea
 export function AddStaffButton({ roles }: { roles: Role[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <>
+    <CapacityGate entitlement={ENTITLEMENT_KEYS.MAX_STAFF_USERS} fallback={<UpgradePrompt message="You've reached your staff member limit." />}>
       <Button onClick={() => setOpen(true)}>
         <UserPlus /> Add staff member
       </Button>
       <StaffDialog open={open} onOpenChange={setOpen} roles={roles} />
-    </>
+    </CapacityGate>
   );
 }

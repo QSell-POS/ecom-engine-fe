@@ -8,7 +8,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { SwitchField, TextField } from "@/components/common/FormFields";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ServerErrorAlert } from "@/components/subscription/ServerErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
@@ -16,6 +16,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { createDeliveryRateAction, updateDeliveryRateAction } from "@/lib/api/delivery-rate/action";
 import { deliveryZone, type DeliveryRate } from "@/lib/api/delivery-rate/types";
 import { CreateDeliveryRateSchema } from "@/lib/api/delivery-rate/validation";
+import { CapacityGate } from "@/components/subscription/EntitlementProvider";
+import { UpgradePrompt } from "@/components/subscription/UpgradePrompt";
+import { ENTITLEMENT_KEYS } from "@/lib/api/subscription/constants";
 
 type Input = z.input<typeof CreateDeliveryRateSchema>;
 type Output = z.output<typeof CreateDeliveryRateSchema>;
@@ -99,11 +102,7 @@ export function DeliveryRateFormDialog({ rate, open, onOpenChange }: { rate?: De
             </div>
             <TextField form={form} name="shippingCost" label="Shipping cost" type="number" min={0} step="1" />
             <SwitchField form={form} name="isActive" label="Active" description="Inactive rates are not offered at checkout." />
-            {serverError && (
-              <Alert variant="destructive">
-                <AlertDescription>{serverError}</AlertDescription>
-              </Alert>
-            )}
+            <ServerErrorAlert error={serverError} />
           </FieldGroup>
         </form>
 
@@ -124,11 +123,11 @@ export function DeliveryRateFormDialog({ rate, open, onOpenChange }: { rate?: De
 export function CreateDeliveryRateButton() {
   const [open, setOpen] = useState(false);
   return (
-    <>
+    <CapacityGate entitlement={ENTITLEMENT_KEYS.MAX_DELIVERY_ZONES} fallback={<UpgradePrompt message="You've reached your delivery zone limit." />}>
       <Button onClick={() => setOpen(true)}>
         <Plus /> New rate
       </Button>
       <DeliveryRateFormDialog open={open} onOpenChange={setOpen} />
-    </>
+    </CapacityGate>
   );
 }

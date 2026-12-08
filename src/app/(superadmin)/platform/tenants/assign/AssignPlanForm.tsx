@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { assignPlanAction } from "@/lib/api/subscription/action";
 import type { SubscriptionPlan } from "@/lib/api/subscription/types";
+import type { TenantRow } from "@/lib/api/subscription/grid";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export function AssignPlanForm({ plans }: { plans: SubscriptionPlan[] }) {
+export function AssignPlanForm({ plans, tenants }: { plans: SubscriptionPlan[]; tenants: TenantRow[] }) {
   const router = useRouter();
   const [tenantId, setTenantId] = useState("");
   const [planId, setPlanId] = useState("");
@@ -41,13 +41,19 @@ export function AssignPlanForm({ plans }: { plans: SubscriptionPlan[] }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Tenant ID</Label>
-            <Input
-              value={tenantId}
-              onChange={(e) => setTenantId(e.target.value)}
-              placeholder="Paste tenant UUID"
-              required
-            />
+            <Label>Tenant</Label>
+            <Select value={tenantId} onValueChange={setTenantId} required>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a tenant" />
+              </SelectTrigger>
+              <SelectContent>
+                {tenants.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name} ({t.email})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>Plan</Label>

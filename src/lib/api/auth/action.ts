@@ -16,10 +16,10 @@ export const loginAction = actionClient.inputSchema(LoginSchema).action(async ({
 });
 
 export const registerAction = actionClient.inputSchema(RegisterSchema).action(async ({ parsedInput }) => {
-  const { tenant, accessToken } = await registerTenant(parsedInput);
+  const { tenant, accessToken, pendingUpgrade } = await registerTenant(parsedInput);
   await setOwnerSession(accessToken, tenant);
   updateTag(TENANT_TAG);
-  return { tenant };
+  return { tenant, pendingUpgrade };
 });
 
 export async function logoutAction() {

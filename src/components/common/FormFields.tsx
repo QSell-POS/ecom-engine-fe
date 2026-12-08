@@ -121,7 +121,7 @@ export function SelectField<T extends FieldValues, TOut extends FieldValues>({
         name={name}
         control={form.control}
         render={({ field }) => (
-          <Select value={field.value ? String(field.value) : undefined} onValueChange={field.onChange}>
+          <Select value={field.value ? String(field.value) : ""} onValueChange={field.onChange}>
             <SelectTrigger id={id} aria-invalid={Boolean(error)} className="w-full">
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
