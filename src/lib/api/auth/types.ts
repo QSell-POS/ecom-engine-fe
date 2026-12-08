@@ -15,8 +15,21 @@ export type Tenant = {
   updatedAt?: string;
 };
 
+export type PendingUpgrade = {
+  planId: string;
+  planName: string;
+  priceId: string;
+  amount: string;
+  currency: string;
+  interval: string;
+  gateway: "esewa" | "khalti";
+  redirectUrl?: string;
+  formAction?: string;
+  formFields?: Record<string, string>;
+};
+
 /** POST /tenant/register: the tenant object itself, with the token on it. */
-export type RegisterResponse = Tenant & { accessToken: string };
+export type RegisterResponse = Tenant & { accessToken: string; pendingUpgrade?: PendingUpgrade | null };
 
 /** POST /tenant/login: the tenant nested, with the token beside it. */
 export type LoginResponse = { tenant: Tenant; accessToken: string };

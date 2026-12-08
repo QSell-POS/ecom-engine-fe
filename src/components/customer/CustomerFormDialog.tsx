@@ -8,7 +8,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { SelectField, TextField } from "@/components/common/FormFields";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ServerErrorAlert } from "@/components/subscription/ServerErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
@@ -17,6 +17,9 @@ import { createCustomerAction } from "@/lib/api/customer/action";
 import { CreateCustomerSchema } from "@/lib/api/customer/validation";
 import { CUSTOMER_CHANNELS } from "@/lib/api/customer/types";
 import { ORDER_CHANNEL_LABELS } from "@/lib/api/order/types";
+import { CapacityGate } from "@/components/subscription/EntitlementProvider";
+import { UpgradePrompt } from "@/components/subscription/UpgradePrompt";
+import { ENTITLEMENT_KEYS } from "@/lib/api/subscription/constants";
 
 const CHANNEL_OPTIONS = CUSTOMER_CHANNELS.map((channel) => ({ value: channel, label: ORDER_CHANNEL_LABELS[channel] }));
 
@@ -75,11 +78,7 @@ export function CustomerFormDialog({ open, onOpenChange }: { open: boolean; onOp
             <TextField form={form} name="phone" label="Phone" optional type="tel" />
             <SelectField form={form} name="channel" label="Channel" options={CHANNEL_OPTIONS} description="Where this customer came from." />
             <TextField form={form} name="password" label="Password" optional type="password" description="Leave blank to let them set their own." />
-            {serverError && (
-              <Alert variant="destructive">
-                <AlertDescription>{serverError}</AlertDescription>
-              </Alert>
-            )}
+            <ServerErrorAlert error={serverError} />
           </FieldGroup>
         </form>
 
@@ -100,11 +99,11 @@ export function CustomerFormDialog({ open, onOpenChange }: { open: boolean; onOp
 export function CreateCustomerButton() {
   const [open, setOpen] = useState(false);
   return (
-    <>
+    <CapacityGate entitlement={ENTITLEMENT_KEYS.MAX_CUSTOMERS} fallback={<UpgradePrompt message="You've reached your customer limit." />}>
       <Button onClick={() => setOpen(true)}>
         <Plus /> New customer
       </Button>
       <CustomerFormDialog open={open} onOpenChange={setOpen} />
-    </>
+    </CapacityGate>
   );
 }

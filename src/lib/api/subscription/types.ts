@@ -100,3 +100,12 @@ export type AssignPlanPayload = {
   planId: string;
   overrides?: EntitlementOverride[];
 };
+
+export type CreateTenantPayload = {
+  name: string;
+  subdomain: string;
+  adminEmail: string;
+  adminName: string;
+  password: string;
+  planId: string;
+};

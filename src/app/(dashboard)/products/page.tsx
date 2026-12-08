@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { CreateProductButton } from "@/components/product/CreateProductButton";
 import { ProductsGrid } from "@/components/product/ProductsGrid";
-import { Button } from "@/components/ui/button";
-import { PRODUCT_ROUTES } from "@/lib/api/product/constants";
 import { productColumns } from "@/lib/api/product/grid";
 import { productFacets, queryProducts } from "@/lib/api/product/grid-server";
 import { parseQuery } from "@/lib/data-grid";
@@ -35,11 +32,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         description="Everything you sell, with pricing and stock at a glance."
         actions={
           <Can I="products:create">
-            <Button asChild>
-              <Link href={PRODUCT_ROUTES.create}>
-                <Plus /> New product
-              </Link>
-            </Button>
+            <CreateProductButton />
           </Can>
         }
       />

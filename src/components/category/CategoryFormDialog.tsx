@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { SwitchField, TextField } from "@/components/common/FormFields";
 import { MediaField } from "@/components/common/MediaField";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ServerErrorAlert } from "@/components/subscription/ServerErrorAlert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +26,9 @@ import { createCategoryAction, updateCategoryAction } from "@/lib/api/category/a
 import { parentCategoryOptions, type Category } from "@/lib/api/category/types";
 import { CreateCategorySchema } from "@/lib/api/category/validation";
 import { slugify } from "@/lib/slugify";
+import { CapacityGate } from "@/components/subscription/EntitlementProvider";
+import { UpgradePrompt } from "@/components/subscription/UpgradePrompt";
+import { ENTITLEMENT_KEYS } from "@/lib/api/subscription/constants";
 
 type Input = z.input<typeof CreateCategorySchema>;
 type Output = z.output<typeof CreateCategorySchema>;
@@ -154,11 +157,7 @@ export function CategoryFormDialog({
               label="Active"
               description="Inactive categories are hidden from your storefront."
             />
-            {serverError && (
-              <Alert variant="destructive">
-                <AlertDescription>{serverError}</AlertDescription>
-              </Alert>
-            )}
+            <ServerErrorAlert error={serverError} />
           </FieldGroup>
         </form>
 
@@ -179,11 +178,11 @@ export function CategoryFormDialog({
 export function CreateCategoryButton({ categories }: { categories: Category[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <>
+    <CapacityGate entitlement={ENTITLEMENT_KEYS.MAX_CATEGORIES} fallback={<UpgradePrompt message="You've reached your category limit." />}>
       <Button onClick={() => setOpen(true)}>
         <Plus /> New category
       </Button>
       <CategoryFormDialog categories={categories} open={open} onOpenChange={setOpen} />
-    </>
+    </CapacityGate>
   );
 }

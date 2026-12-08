@@ -11,6 +11,8 @@ import { z } from "zod";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SwitchField, TextField } from "@/components/common/FormFields";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { isPlanLimitError, getPlanLimitMessage } from "@/components/subscription/ServerErrorAlert";
+import { UpgradePrompt } from "@/components/subscription/UpgradePrompt";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -180,10 +182,14 @@ export function ProductForm({
       />
 
       {submitError && (
-        <Alert variant="destructive" className="mb-6">
-          <AlertTitle>{product ? "Couldn't save this product" : "Couldn't create this product"}</AlertTitle>
-          <AlertDescription>{submitError}</AlertDescription>
-        </Alert>
+        isPlanLimitError(submitError) ? (
+          <UpgradePrompt message={getPlanLimitMessage(submitError)} className="mb-6" />
+        ) : (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTitle>{product ? "Couldn't save this product" : "Couldn't create this product"}</AlertTitle>
+            <AlertDescription>{submitError}</AlertDescription>
+          </Alert>
+        )
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
