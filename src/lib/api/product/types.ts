@@ -8,6 +8,21 @@ export type ProductAttribute = {
   values: string[];
 };
 
+export type ProductType = "simple" | "variable" | "service";
+
+export type ProductVariant = {
+  id: string;
+  productId: string;
+  sku: string | null;
+  barcode: string | null;
+  sellingPrice: Decimal | null;
+  costPrice: Decimal | null;
+  image: string | null;
+  status: "active" | "archived";
+  attributeValues: { attributeName: string; value: string }[];
+  inventory?: ProductInventory | null;
+};
+
 /**
  * Stock as the product payload carries it. There is no `available` field here
  * — derive it with `availableStock()`, which is the figure to show.
@@ -99,6 +114,10 @@ export type Product = {
   inventory?: ProductInventory | null;
   /** Storefront view only. */
   inStock?: boolean;
+  type?: ProductType;
+  posAvailable?: boolean;
+  posFavourite?: boolean;
+  variants?: ProductVariant[];
   createdAt?: string;
   updatedAt?: string;
 };

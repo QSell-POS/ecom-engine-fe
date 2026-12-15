@@ -7,6 +7,7 @@ import {
   Globe,
   History,
   ShieldCheck,
+  ShoppingCart,
   UserCog,
   UserRound,
   KeyRound,
@@ -65,6 +66,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Payments", href: ROUTES.payments, icon: CreditCard, permission: "payments:view" },
       { label: "Discounts", href: ROUTES.discounts, icon: TicketPercent, permission: "discounts:view" },
       { label: "Delivery rates", href: ROUTES.deliveryRates, icon: Truck, permission: "delivery:view" },
+    ],
+  },
+  {
+    label: "POS",
+    items: [
+      { label: "Open POS", href: ROUTES.posRegister, icon: ShoppingCart, permission: "pos:view" },
     ],
   },
   {

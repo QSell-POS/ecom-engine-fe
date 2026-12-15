@@ -20,6 +20,10 @@ export const MODULES = {
   settings: ["view", "manage"],
   api_keys: ["manage"],
   staff: ["view", "manage"],
+  pos: ["view", "sell", "void", "manage"],
+  shifts: ["view", "open", "close", "manage"],
+  pos_returns: ["view", "create", "approve"],
+  purchases: ["view", "create", "update", "delete", "receive"],
 } as const;
 
 export type PermissionModule = keyof typeof MODULES;
@@ -42,6 +46,10 @@ export const MODULE_LABELS: Record<string, string> = {
   settings: "Store settings",
   api_keys: "API keys",
   staff: "Staff & roles",
+  pos: "Point of Sale",
+  shifts: "Shifts",
+  pos_returns: "POS Returns",
+  purchases: "Purchases",
 };
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -56,6 +64,12 @@ export const ACTION_LABELS: Record<string, string> = {
   reply: "Reply",
   edit: "Edit",
   publish: "Publish",
+  sell: "Make sales",
+  void: "Void sales",
+  open: "Open shift",
+  close: "Close shift",
+  approve: "Approve returns",
+  receive: "Receive goods",
 };
 
 export function moduleLabel(module: string) {

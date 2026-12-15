@@ -28,4 +28,5 @@ export const ROUTES = {
   paymentSettings: "/settings/payments",
   subscription: "/settings/subscription",
   account: "/settings/account",
+  posRegister: "/register",
 };
