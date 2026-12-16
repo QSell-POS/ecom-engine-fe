@@ -30,11 +30,12 @@ export type ShopRegisterResponse = { res: ShopCustomerSession } | ShopCustomerSe
  * Cart lines embed the trimmed storefront product: prices are decimal strings
  * and stock is the boolean `inStock`, with no counts.
  */
-export type ShopProduct = Pick<Product, "id" | "name" | "slug" | "sellingPrice" | "compareAtPrice" | "media" | "inStock">;
+export type ShopProduct = Pick<Product, "id" | "name" | "slug" | "sellingPrice" | "compareAtPrice" | "media" | "inStock" | "variants">;
 
 export type ShopCartItem = {
   id: string;
   productId: string;
+  productVariantId?: string | null;
   quantity: number;
   product?: ShopProduct;
 };

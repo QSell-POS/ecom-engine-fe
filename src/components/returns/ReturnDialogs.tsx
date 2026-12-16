@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowRightLeft, Minus, Plus, RotateCcw, X } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,10 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ProductSearch, type FoundProduct } from "@/components/chat/OrderDrawer";
 import { completeReturnAction, createReturnAction, rejectReturnAction } from "@/lib/api/returns/action";
-import { RETURN_REASONS, RETURN_TYPE_LABELS, type OrderReturn, type ReturnType } from "@/lib/api/returns/types";
+import { RETURN_REASONS, SETTLEMENT_LABELS, SETTLEMENT_TYPES, type OrderReturn, type SettlementType } from "@/lib/api/returns/types";
 import { PAYMENT_METHODS, paymentMethodLabel, type OrderItem, type PaymentMethod } from "@/lib/api/order/types";
 import { toAmount } from "@/lib/api/shared/types";
 import { formatMoney } from "@/lib/constants/money";
@@ -47,12 +45,30 @@ function parseAmount(text: string): number | undefined {
 
 // ------------------------------------------------------------------ create
 
-type Line = { quantity: number; replacement?: FoundProduct };
+type Line = { quantity: number };
+
+function SettlementSelect({ value, onChange }: { value: SettlementType; onChange: (value: SettlementType) => void }) {
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as SettlementType)}>
+      <SelectTrigger id="return-settlement" className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {SETTLEMENT_TYPES.map((option) => (
+          <SelectItem key={option} value={option}>
+            {SETTLEMENT_LABELS[option]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 /**
  * The store opens a return on a delivered order — the route for orders taken
  * in a chat, on the phone or at the counter, whose shoppers have no account to
- * ask from. "Process now" restocks, refunds and ships replacements immediately.
+ * ask from. "Process now" restocks and records the refund (or store credit)
+ * immediately.
  */
 export function CreateReturnDialog({
   orderId,
@@ -74,14 +90,13 @@ export function CreateReturnDialog({
   onDone: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
-  const [type, setType] = useState<ReturnType>("return_refund");
   const [lines, setLines] = useState<Record<string, Line>>({});
-  const [picking, setPicking] = useState<string | null>(null);
   const [reason, setReason] = useState<string>(RETURN_REASONS[0]);
   const [otherReason, setOtherReason] = useState("");
   const [restock, setRestock] = useState(true);
   const [complete, setComplete] = useState(true);
   const [refund, setRefund] = useState("");
+  const [settlement, setSettlement] = useState<SettlementType>("refund");
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -90,20 +105,15 @@ export function CreateReturnDialog({
   const returnable = items.filter((item) => (remaining[item.id] ?? 0) > 0);
   const chosen = returnable.filter((item) => (lines[item.id]?.quantity ?? 0) > 0);
   const grossValue = chosen.reduce((sum, item) => sum + toAmount(item.priceSnapshot) * lines[item.id].quantity, 0);
-  const replacementValue =
-    type === "exchange"
-      ? chosen.reduce((sum, item) => sum + (lines[item.id].replacement?.price ?? toAmount(item.priceSnapshot)) * lines[item.id].quantity, 0)
-      : 0;
 
   function reset() {
-    setType("return_refund");
     setLines({});
-    setPicking(null);
     setReason(RETURN_REASONS[0]);
     setOtherReason("");
     setRestock(true);
     setComplete(true);
     setRefund("");
+    setSettlement("refund");
     setMethod("");
     setReference("");
     setNote("");
@@ -130,17 +140,17 @@ export function CreateReturnDialog({
     startTransition(async () => {
       const result = await createReturnAction({
         orderId,
-        type,
+        type: "return_refund",
         reason: finalReason,
         items: chosen.map((item) => ({
           orderItemId: item.id,
           quantity: lines[item.id].quantity,
-          ...(type === "exchange" && lines[item.id].replacement ? { replacementProductId: lines[item.id].replacement!.id } : {}),
         })),
         restock,
         complete,
         refundAmount: complete ? parseAmount(refund) : undefined,
-        refundMethod: complete && method ? method : undefined,
+        settlementType: complete ? settlement : undefined,
+        refundMethod: complete && settlement === "refund" && method ? method : undefined,
         refundReference: complete && reference.trim() ? reference.trim() : undefined,
         adminNote: note.trim() || undefined,
       });
@@ -161,20 +171,11 @@ export function CreateReturnDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Return or exchange · {orderNumber}</DialogTitle>
+          <DialogTitle>Return &amp; refund · {orderNumber}</DialogTitle>
           <DialogDescription>Choose what comes back. Stock and money only move once the return is processed.</DialogDescription>
         </DialogHeader>
 
         <FieldGroup className="gap-5">
-          <ToggleGroup type="single" variant="outline" value={type} onValueChange={(value) => value && setType(value as ReturnType)} className="w-full">
-            <ToggleGroupItem value="return_refund" className="flex-1">
-              <RotateCcw /> {RETURN_TYPE_LABELS.return_refund}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="exchange" className="flex-1">
-              <ArrowRightLeft /> {RETURN_TYPE_LABELS.exchange}
-            </ToggleGroupItem>
-          </ToggleGroup>
-
           <Field>
             <FieldLabel>Items</FieldLabel>
             {returnable.length === 0 ? (
@@ -204,46 +205,6 @@ export function CreateReturnDialog({
                           </Button>
                         </span>
                       </div>
-                      {type === "exchange" && quantity > 0 && (
-                        <div className="rounded-md bg-muted/50 px-2.5 py-2 text-xs">
-                          {picking === item.id ? (
-                            <div className="space-y-1">
-                              <ProductSearch
-                                onPick={(product) => {
-                                  setLines((current) => ({ ...current, [item.id]: { ...current[item.id], replacement: product } }));
-                                  setPicking(null);
-                                }}
-                              />
-                              <Button type="button" variant="ghost" size="sm" onClick={() => setPicking(null)}>
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-between gap-2">
-                              <span>
-                                Replace with <span className="font-medium">{line?.replacement?.name ?? "the same product"}</span>
-                                {line?.replacement && ` · ${formatMoney(line.replacement.price)}`}
-                              </span>
-                              <span className="flex gap-1">
-                                {line?.replacement && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Use the same product"
-                                    onClick={() => setLines((current) => ({ ...current, [item.id]: { quantity: current[item.id].quantity } }))}
-                                  >
-                                    <X />
-                                  </Button>
-                                )}
-                                <Button type="button" variant="outline" size="sm" onClick={() => setPicking(item.id)}>
-                                  Change
-                                </Button>
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      )}
                     </li>
                   );
                 })}
@@ -284,7 +245,7 @@ export function CreateReturnDialog({
                 Process now
               </FieldLabel>
               <FieldDescription className="text-xs">
-                {type === "exchange" ? "Restock, send the replacement and settle any difference now." : "Restock and record the refund now."} Off leaves it approved.
+                Restock and record the refund or store credit now. Off leaves the return approved.
               </FieldDescription>
             </span>
             <Switch id="return-complete" checked={complete} onCheckedChange={setComplete} />
@@ -293,21 +254,23 @@ export function CreateReturnDialog({
           {complete && (
             <div className="grid gap-4 rounded-md border p-3 sm:grid-cols-2">
               <p className="text-xs text-muted-foreground sm:col-span-2">
-                {type === "exchange"
-                  ? replacementValue > grossValue
-                    ? `The replacement costs about ${formatMoney(replacementValue - grossValue)} more; collect it from the customer.`
-                    : `About ${formatMoney(grossValue - replacementValue)} is refundable (before the order's discount).`
-                  : `Returned items: ${formatMoney(grossValue)} before the order's discount. Leave the amount blank to refund their value net of discount.`}
+                Returned items: {formatMoney(grossValue)} before the order&apos;s discount. Leave the amount blank to settle their value net of discount.
               </p>
               <Field>
                 <FieldLabel htmlFor="refund-amount">Refund amount</FieldLabel>
                 <Input id="refund-amount" inputMode="decimal" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder="Suggested" />
               </Field>
               <Field>
-                <FieldLabel htmlFor="refund-method">Refunded via</FieldLabel>
-                <RefundMethodSelect value={method} onChange={setMethod} />
-                {paymentMethod && !method && <FieldDescription className="text-xs">{paymentMethodLabel(paymentMethod)}</FieldDescription>}
+                <FieldLabel htmlFor="return-settlement">Settlement</FieldLabel>
+                <SettlementSelect value={settlement} onChange={setSettlement} />
               </Field>
+              {settlement === "refund" && (
+                <Field>
+                  <FieldLabel htmlFor="refund-method">Refunded via</FieldLabel>
+                  <RefundMethodSelect value={method} onChange={setMethod} />
+                  {paymentMethod && !method && <FieldDescription className="text-xs">{paymentMethodLabel(paymentMethod)}</FieldDescription>}
+                </Field>
+              )}
               <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="refund-reference">Reference</FieldLabel>
                 <Input id="refund-reference" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Transaction id, receipt no. (optional)" maxLength={255} />
@@ -343,10 +306,9 @@ export function CreateReturnDialog({
 
 // ---------------------------------------------------------------- complete
 
-/** Suggested refund: the returned value; for an exchange only a price drop comes back. */
+/** Suggested refund: the returned lines' value, net of the order's discount. */
 export function suggestedRefund(rma: OrderReturn): number {
-  const returned = toAmount(rma.returnedValue);
-  return rma.type === "return_refund" ? returned : Math.max(0, returned - toAmount(rma.replacementValue));
+  return toAmount(rma.returnedValue);
 }
 
 export function CompleteReturnDialog({
@@ -363,12 +325,12 @@ export function CompleteReturnDialog({
   const [isPending, startTransition] = useTransition();
   const suggested = suggestedRefund(rma);
   const [refund, setRefund] = useState(suggested.toFixed(2));
+  const [settlement, setSettlement] = useState<SettlementType>("refund");
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [reference, setReference] = useState("");
   const [restock, setRestock] = useState(rma.restock);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const due = rma.type === "exchange" ? Math.max(0, toAmount(rma.replacementValue) - toAmount(rma.returnedValue)) : 0;
 
   function submit() {
     setError(null);
@@ -379,7 +341,8 @@ export function CompleteReturnDialog({
         id: rma.id,
         // Blank: the server refunds the suggested amount.
         refundAmount: amount,
-        refundMethod: method || undefined,
+        settlementType: settlement,
+        refundMethod: settlement === "refund" && method ? method : undefined,
         refundReference: reference.trim() || undefined,
         restock,
         adminNote: note.trim() || undefined,
@@ -402,17 +365,10 @@ export function CompleteReturnDialog({
         <DialogHeader>
           <DialogTitle>Complete {rma.returnNumber}</DialogTitle>
           <DialogDescription>
-            {rma.type === "exchange"
-              ? "Received the items back? This restocks them, sends the replacements out of stock and records any refund."
-              : "Received the items back? This restocks them and records the refund on the order."}
+            Received the items back? This restocks them and records the refund or store credit on the order.
           </DialogDescription>
         </DialogHeader>
         <FieldGroup className="gap-4">
-          {due > 0 && (
-            <Alert>
-              <AlertDescription>The replacement costs {formatMoney(due)} more; collect it from the customer.</AlertDescription>
-            </Alert>
-          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="complete-refund">Refund amount</FieldLabel>
@@ -420,10 +376,16 @@ export function CompleteReturnDialog({
               <FieldDescription className="text-xs">Suggested {formatMoney(suggested)}</FieldDescription>
             </Field>
             <Field>
+              <FieldLabel htmlFor="complete-settlement">Settlement</FieldLabel>
+              <SettlementSelect value={settlement} onChange={setSettlement} />
+            </Field>
+          </div>
+          {settlement === "refund" && (
+            <Field>
               <FieldLabel htmlFor="refund-method">Refunded via</FieldLabel>
               <RefundMethodSelect value={method} onChange={setMethod} />
             </Field>
-          </div>
+          )}
           <Field>
             <FieldLabel htmlFor="complete-reference">Reference</FieldLabel>
             <Input id="complete-reference" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Optional" maxLength={255} />

@@ -62,19 +62,28 @@ function productImage(product: ShopCartItem["product"] | ShopWishlistItem["produ
 }
 
 function mapCartLine(item: ShopCartItem): CartLine {
-  const price = toAmount(item.product?.sellingPrice ?? "0");
+  const variantId = item.productVariantId ?? undefined;
+  const variant = variantId ? item.product?.variants?.find((v) => v.id === variantId) : undefined;
+  const price = toAmount((variant?.sellingPrice ?? variant?.effectivePrice ?? item.product?.sellingPrice ?? "0") as never);
   const compareAtPrice = item.product?.compareAtPrice ? toAmount(item.product.compareAtPrice) : null;
+  const variantName = variant
+    ? variant.variantName || Object.values(variant.attributeValues ?? {}).join(" / ") || undefined
+    : undefined;
+  const inStock = variant ? variant.inStock !== false : item.product?.inStock !== false;
   return {
-    id: item.productId,
+    id: item.id,
     productId: item.productId,
+    variantId,
+    variantName,
+    sku: variant?.sku ?? undefined,
     slug: item.product?.slug ?? "",
     name: item.product?.name ?? "Product",
-    image: productImage(item.product),
+    image: variant?.image ? { url: variant.image, alt: variant.variantName ?? item.product?.name ?? "" } : productImage(item.product),
     price,
     compareAtPrice: compareAtPrice && compareAtPrice > price ? compareAtPrice : null,
     quantity: item.quantity,
     // The API reports stock as inStock/not, never a count.
-    maxQuantity: item.product?.inStock === false ? item.quantity : 99,
+    maxQuantity: !inStock ? item.quantity : 99,
   };
 }
 
@@ -148,6 +157,7 @@ function mapOrderLine(item: NonNullable<ApiOrder["items"]>[number]): OrderLine {
     id: item.id,
     productId: item.productId,
     name: item.productNameSnapshot,
+    variantName: item.variantNameSnapshot ?? null,
     sku: item.productSkuSnapshot ?? "",
     quantity: item.quantity,
     price: toAmount(item.priceSnapshot),
@@ -176,7 +186,7 @@ function mapReturn(rma: ApiReturn): StoreReturn {
   return {
     id: rma.id,
     number: rma.returnNumber,
-    type: rma.type,
+    type: "return_refund",
     status: rma.status,
     reason: rma.reason,
     note: rma.customerNote ?? null,
@@ -185,10 +195,9 @@ function mapReturn(rma: ApiReturn): StoreReturn {
       orderLineId: item.orderItemId,
       name: item.productNameSnapshot,
       quantity: item.quantity,
-      replacementName: item.replacementNameSnapshot ?? null,
     })),
     refundAmount: toAmount(rma.refundAmount),
-    amountDue: toAmount(rma.amountDue),
+    creditNoteId: rma.creditNoteId ?? null,
     createdAt: rma.createdAt,
     completedAt: rma.completedAt ?? null,
   };
@@ -211,25 +220,27 @@ export function createLiveCustomerApi(): CustomerApi {
       return result.result;
     },
 
-    async addToCart({ productId, quantity }) {
-      const cart = unwrap(await changeCartItemAction({ productId, qty: quantity }), "Couldn't add that to your bag.");
+    async addToCart({ productId, productVariantId, quantity }) {
+      const cart = unwrap(await changeCartItemAction({ productId, productVariantId, qty: quantity }), "Couldn't add that to your bag.");
       return mapCart(cart.cart);
     },
 
-    async updateCartLine(productId, quantity) {
+    async updateCartLine(productId, productVariantId, quantity) {
       // The contract takes an absolute quantity; the API wants a signed
       // delta, so the current line has to be read first. Carts are small —
       // this is one extra round trip, not a design to optimise away.
       const current = unwrap(await getShopSessionAction({}), "Couldn't load your cart.");
-      const line = current.cart?.items.find((item) => item.productId === productId);
+      const line = current.cart?.items.find(
+        (item) => item.productId === productId && (item.productVariantId ?? undefined) === productVariantId,
+      );
       const delta = quantity - (line?.quantity ?? 0);
       if (delta === 0) return mapCart(current.cart);
-      const cart = unwrap(await changeCartItemAction({ productId, qty: delta }), "Couldn't update your bag.");
+      const cart = unwrap(await changeCartItemAction({ productId, productVariantId, qty: delta }), "Couldn't update your bag.");
       return mapCart(cart.cart);
     },
 
-    async removeCartLine(productId) {
-      const cart = unwrap(await removeFromCartAction({ productId }), "Couldn't remove that.");
+    async removeCartLine(productId, productVariantId) {
+      const cart = unwrap(await removeFromCartAction({ productId, productVariantId }), "Couldn't remove that.");
       return mapCart(cart.cart);
     },
 

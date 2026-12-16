@@ -3,29 +3,32 @@
 import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
 import type { PosSale } from "@/lib/api/pos/types";
-import type { PaymentLine } from "../pos-types";
-
-interface ReceiptItem {
-  name: string;
-  quantity: number;
-  unitPrice: number;
-  total: number;
-}
 
 interface ReceiptProps {
   sale: PosSale;
-  items: ReceiptItem[];
-  payments: PaymentLine[];
   businessName: string;
   showReprint?: boolean;
+  /** Called once per print so the sale's print count can be recorded before the dialog opens. */
+  onBeforePrint?: () => Promise<void> | void;
 }
 
-export function Receipt({ sale, items, payments, businessName, showReprint }: ReceiptProps) {
-  const subtotal = items.reduce((sum, item) => sum + item.total, 0);
-  const total = Number(sale.taxableAmount) + Number(sale.vatAmount) + Number(sale.exemptAmount) + Number(sale.zeroRatedAmount);
+/** Printable receipt built from immutable order-item and payment snapshots. */
+export function Receipt({ sale, businessName, showReprint, onBeforePrint }: ReceiptProps) {
+  const items = sale.items ?? [];
+  const payments = sale.payments ?? [];
+  const subtotal = items.reduce(
+    (sum, item) => sum + Number(item.quantity) * Number(item.unitPrice) - Number(item.discountAmount ?? 0),
+    0,
+  );
+  const total =
+    Number(sale.taxableAmount) + Number(sale.vatAmount) + Number(sale.exemptAmount) + Number(sale.zeroRatedAmount);
 
-  function handlePrint() {
-    window.print();
+  async function handlePrint() {
+    try {
+      await onBeforePrint?.();
+    } finally {
+      window.print();
+    }
   }
 
   return (
@@ -52,6 +55,7 @@ export function Receipt({ sale, items, payments, businessName, showReprint }: Re
           <p>{new Date(sale.createdAt).toLocaleString()}</p>
           {sale.buyerName && <p>Customer: {sale.buyerName}</p>}
           {sale.buyerPan && <p>PAN: {sale.buyerPan}</p>}
+          {sale.voidedAt && <p className="font-bold">*** VOIDED ***</p>}
         </div>
 
         <div className="border-t border-dashed my-3" />
@@ -66,14 +70,32 @@ export function Receipt({ sale, items, payments, businessName, showReprint }: Re
             </tr>
           </thead>
           <tbody>
-            {items.map((item, i) => (
-              <tr key={i}>
-                <td className="py-0.5 max-w-[120px] truncate">{item.name}</td>
-                <td className="text-center">{item.quantity}</td>
-                <td className="text-right">{item.unitPrice.toFixed(2)}</td>
-                <td className="text-right">{item.total.toFixed(2)}</td>
-              </tr>
-            ))}
+            {items.map((item) => {
+              const lineTotal = Number(item.quantity) * Number(item.unitPrice) - Number(item.discountAmount ?? 0);
+              const attributeText = item.attributes
+                ? Object.entries(item.attributes)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(", ")
+                : "";
+              return (
+                <tr key={item.id} className="align-top">
+                  <td className="py-1 max-w-[150px]">
+                    <div className="font-medium break-words">{item.productName}</div>
+                    {item.variantName && <div className="text-muted-foreground">{item.variantName}</div>}
+                    {attributeText && !item.variantName && (
+                      <div className="text-muted-foreground">{attributeText}</div>
+                    )}
+                    <div className="text-[10px] text-muted-foreground">
+                      {item.productSku && <span>SKU: {item.productSku}</span>}
+                      {item.productBarcode && <span className="ml-1">Barcode: {item.productBarcode}</span>}
+                    </div>
+                  </td>
+                  <td className="text-center">{Number(item.quantity)}</td>
+                  <td className="text-right">{Number(item.unitPrice).toFixed(2)}</td>
+                  <td className="text-right">{lineTotal.toFixed(2)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
 
@@ -100,10 +122,11 @@ export function Receipt({ sale, items, payments, businessName, showReprint }: Re
 
         <div className="space-y-1 text-xs">
           <p className="font-medium">Payment</p>
-          {payments.map((p, i) => (
-            <div key={i} className="flex justify-between">
+          {payments.length === 0 && <p className="text-muted-foreground">Unpaid / on account</p>}
+          {payments.map((p) => (
+            <div key={p.id} className="flex justify-between">
               <span className="capitalize">{p.method.replace(/_/g, " ")}</span>
-              <span>Rs. {p.amount.toFixed(2)}</span>
+              <span>Rs. {Number(p.amount).toFixed(2)}</span>
             </div>
           ))}
         </div>

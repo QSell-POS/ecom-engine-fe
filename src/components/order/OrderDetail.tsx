@@ -50,6 +50,7 @@ export function OrderDetail({ order }: { order: Order }) {
               <li key={item.id} className="flex items-baseline justify-between gap-4 py-2.5">
                 <span className="min-w-0">
                   <span className="font-medium">{item.productNameSnapshot}</span>
+                  {item.variantNameSnapshot && <span className="ml-2 text-xs text-muted-foreground">{item.variantNameSnapshot}</span>}
                   {item.productSkuSnapshot && <span className="ml-2 font-mono text-xs text-muted-foreground">{item.productSkuSnapshot}</span>}
                   {item.attributesSnapshot && (
                     <span className="ml-2 text-xs text-muted-foreground">

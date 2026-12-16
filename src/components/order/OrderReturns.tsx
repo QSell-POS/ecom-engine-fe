@@ -15,7 +15,7 @@ import type { Order } from "@/lib/api/order/types";
 import { formatMoney } from "@/lib/constants/money";
 
 /**
- * Returns, refunds and exchanges on this order. Shown for delivered orders and
+ * Returns and refunds on this order. Shown for delivered orders and
  * any order that already has returns; admins can open one on any delivered
  * order, whatever channel it came from.
  */
@@ -57,11 +57,11 @@ export function OrderReturns({ order }: { order: Order }) {
 
   return (
     <DetailSection
-      title="Returns & exchanges"
+      title="Returns & refunds"
       action={
         canUpdate && summary?.eligibility.eligible ? (
           <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
-            <RotateCcw /> New return / exchange
+            <RotateCcw /> New return
           </Button>
         ) : undefined
       }

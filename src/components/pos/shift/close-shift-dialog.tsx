@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Shift } from "@/lib/api/pos/types";
 import { closeShiftAction } from "@/lib/api/pos/action";
+import { useFeatureToggle } from "@/hooks/use-feature-toggle";
 
 interface CloseShiftDialogProps {
   shift: Shift;
@@ -25,7 +25,7 @@ export function CloseShiftDialog({ shift, open, onOpenChange, onShiftClosed }: C
     Object.fromEntries(DENOMINATIONS.map((d) => [d, 0])),
   );
   const countedCash = DENOMINATIONS.reduce((sum, d) => sum + d * (denomCounts[d] || 0), 0);
-  const [blindClosing, setBlindClosing] = useState(false);
+  const blindClosing = useFeatureToggle("blind_closing");
   const [staffReason, setStaffReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -65,17 +65,9 @@ export function CloseShiftDialog({ shift, open, onOpenChange, onShiftClosed }: C
           <DialogTitle>Close Shift</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="blind-closing">Blind Closing</Label>
-            <Switch
-              id="blind-closing"
-              checked={blindClosing}
-              onCheckedChange={setBlindClosing}
-            />
-          </div>
           {blindClosing && (
             <p className="text-xs text-muted-foreground">
-              Expected cash is hidden. Count honestly before entering.
+              Blind closing is enabled for this organization. Expected cash stays hidden; count honestly before entering.
             </p>
           )}
           <div className="space-y-2">

@@ -17,9 +17,14 @@ export type ProductVariant = {
   barcode: string | null;
   sellingPrice: Decimal | null;
   costPrice: Decimal | null;
+  variantName?: string | null;
   image: string | null;
   status: "active" | "archived";
-  attributeValues: { attributeName: string; value: string }[];
+  /** Attribute name → chosen value, e.g. { Color: "Black", Size: "M" }. */
+  attributeValues: Record<string, string>;
+  /** Variant price or the product's base price. */
+  effectivePrice?: Decimal | string | null;
+  inStock?: boolean;
   inventory?: ProductInventory | null;
 };
 
@@ -102,6 +107,7 @@ export type Product = {
   sellingPrice: Decimal;
   compareAtPrice?: Decimal | null;
   stockAlert?: number | null;
+  trackingMode?: "none" | "batch" | "serial" | "expiry";
   attributes?: ProductAttribute[] | null;
   badges?: ProductBadge[];
   tags?: ProductTag[];

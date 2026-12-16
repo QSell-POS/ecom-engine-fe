@@ -5,23 +5,27 @@ import { AppScrollArea } from "@/components/common/AppScrollArea";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PermissionsProvider } from "@/components/auth/PermissionsProvider";
 import { EntitlementProvider } from "@/components/subscription/EntitlementProvider";
+import { FeatureToggleProvider } from "@/components/subscription/FeatureToggleProvider";
 import { getMe } from "@/lib/api/rbac/service";
 import { getTenantSummary } from "@/lib/api/session";
 import { getMyEntitlements, getMySubscription, getMyUsage } from "@/lib/api/subscription/service";
+import { getEffectiveFeatureToggles } from "@/lib/api/feature-toggle/service";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // The store comes from the cookie. /admin/me is the one call the shell makes: it decides which
   // nav items and actions this admin sees. Pages call getMe() too; React's cache() makes it one request.
-  const [tenant, me, subscription, entitlements, usage] = await Promise.all([
+  const [tenant, me, subscription, entitlements, usage, featureToggles] = await Promise.all([
     getTenantSummary(),
     getMe(),
     getMySubscription().catch(() => null),
     getMyEntitlements().catch(() => []),
     getMyUsage().catch(() => []),
+    getEffectiveFeatureToggles().catch(() => ({})),
   ]);
 
   return (
     <PermissionsProvider me={me}>
+      <FeatureToggleProvider toggles={featureToggles ?? {}}>
       <EntitlementProvider
         entitlements={entitlements ?? []}
         usage={usage ?? []}
@@ -43,6 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </SidebarInset>
         </SidebarProvider>
       </EntitlementProvider>
+      </FeatureToggleProvider>
     </PermissionsProvider>
   );
 }

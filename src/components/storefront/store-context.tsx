@@ -71,12 +71,12 @@ export function StoreProvider({ store, children }: { store: StoreInfo; children:
   }, [api]);
 
   const addToCart = useCallback(
-    // `variantId` is kept in the signature so callers that pass a variant
-    // (always equal to the product id — this catalog has no variants) don't
-    // need to change; the contract itself only ever takes a product id.
-    async (product: Product, _variantId: string, quantity = 1) => {
+    async (product: Product, variantId: string, quantity = 1) => {
       try {
-        setCart(await api.addToCart({ productId: product.id, quantity }));
+        // A simple product's synthetic variant is keyed by the product id;
+        // only real variants are sent as `productVariantId`.
+        const productVariantId = variantId && variantId !== product.id ? variantId : undefined;
+        setCart(await api.addToCart({ productId: product.id, productVariantId, quantity }));
         setCartOpen(true);
         return true;
       } catch (error) {
@@ -89,24 +89,28 @@ export function StoreProvider({ store, children }: { store: StoreInfo; children:
 
   const updateLine = useCallback(
     async (lineId: string, quantity: number) => {
+      const line = cart?.lines.find((entry) => entry.id === lineId);
+      if (!line) return;
       try {
-        setCart(await api.updateCartLine(lineId, quantity));
+        setCart(await api.updateCartLine(line.productId, line.variantId, quantity));
       } catch (error) {
         toast.error(message(error));
       }
     },
-    [api],
+    [api, cart],
   );
 
   const removeLine = useCallback(
     async (lineId: string) => {
+      const line = cart?.lines.find((entry) => entry.id === lineId);
+      if (!line) return;
       try {
-        setCart(await api.removeCartLine(lineId));
+        setCart(await api.removeCartLine(line.productId, line.variantId));
       } catch (error) {
         toast.error(message(error));
       }
     },
-    [api],
+    [api, cart],
   );
 
   const isWishlisted = useCallback((productId: string) => wishlist.some((item) => item.productId === productId), [wishlist]);

@@ -19,6 +19,7 @@ import {
   ReceiptText,
   RotateCcw,
   Shapes,
+  Settings,
   Store,
   Tag,
   TicketPercent,
@@ -42,81 +43,78 @@ export type NavGroup = {
   items: NavItem[];
 };
 
+/**
+ * Commerce sidebar — Vision §03: Home · Orders · Products · Customers · Storefront · Settings.
+ * Sub-pages (categories, brands, inventory, discounts, delivery, returns, reviews, chat)
+ * are accessible via their existing routes but grouped under these 6 primary items.
+ */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: null,
-    items: [{ label: "Dashboard", href: ROUTES.dashboard, icon: LayoutDashboard }],
+    items: [{ label: "Home", href: ROUTES.dashboard, icon: LayoutDashboard }],
   },
   {
-    label: "Catalog",
-    items: [
-      { label: "Products", href: ROUTES.products, icon: Package, permission: "products:view" },
-      { label: "Categories", href: ROUTES.categories, icon: Shapes, permission: "categories:view" },
-      { label: "Brands", href: ROUTES.brands, icon: Tag, permission: "brands:view" },
-      { label: "Inventory", href: ROUTES.inventory, icon: Boxes, permission: "inventory:view" },
-      { label: "Media", href: ROUTES.media, icon: Images, permission: "media:view" },
-    ],
-  },
-  {
-    label: "Selling",
+    label: null,
     items: [
       { label: "Orders", href: ROUTES.orders, icon: ReceiptText, permission: "orders:view" },
-      { label: "Returns", href: ROUTES.returns, icon: RotateCcw, permission: "orders:view" },
+    ],
+  },
+  {
+    label: null,
+    items: [
+      { label: "Products", href: ROUTES.products, icon: Package, permission: "products:view" },
+    ],
+  },
+  {
+    label: null,
+    items: [
       { label: "Customers", href: ROUTES.customers, icon: Users, permission: "customers:view" },
-      { label: "Payments", href: ROUTES.payments, icon: CreditCard, permission: "payments:view" },
-      { label: "Discounts", href: ROUTES.discounts, icon: TicketPercent, permission: "discounts:view" },
-      { label: "Delivery rates", href: ROUTES.deliveryRates, icon: Truck, permission: "delivery:view" },
     ],
   },
   {
-    label: "POS",
+    label: null,
     items: [
-      { label: "Open POS", href: ROUTES.posRegister, icon: ShoppingCart, permission: "pos:view" },
+      { label: "Storefront", href: ROUTES.themes, icon: Store, permission: "themes:view" },
     ],
   },
   {
-    label: "Engage",
+    label: null,
     items: [
-      { label: "Chat", href: ROUTES.chat, icon: MessagesSquare, permission: "chat:view" },
-      { label: "Reviews", href: ROUTES.reviews, icon: MessageSquareQuote, permission: "reviews:view" },
-    ],
-  },
-  {
-    label: "Online store",
-    items: [
-      { label: "Themes", href: ROUTES.themes, icon: LayoutTemplate, permission: "themes:view" },
-      { label: "Theme store", href: ROUTES.themeStore, icon: Store, permission: "themes:view" },
-    ],
-  },
-  // Settings, split by what they configure. A group whose items the admin
-  // can't see is hidden entirely by the sidebar.
-  {
-    label: "Store settings",
-    items: [
-      { label: "Payment settings", href: ROUTES.paymentSettings, icon: CreditCard, permission: "payments:manage" },
-      { label: "Store address", href: ROUTES.storeAddress, icon: Globe, permission: "settings:view" },
-      { label: "API keys", href: ROUTES.apiKeys, icon: KeyRound, permission: "api_keys:manage" },
-      { label: "Demo data", href: ROUTES.demoData, icon: Database, permission: "owner" },
-    ],
-  },
-  {
-    label: "Team & access",
-    items: [
-      { label: "Staff", href: ROUTES.staff, icon: UserCog, permission: "staff:view" },
-      { label: "Roles", href: ROUTES.roles, icon: ShieldCheck, permission: "staff:view" },
-      { label: "Audit log", href: ROUTES.auditLog, icon: History, permission: "staff:manage" },
-    ],
-  },
-  {
-    label: "Account",
-    items: [
-      { label: "Subscription", href: ROUTES.subscription, icon: Crown },
-      { label: "Your account", href: ROUTES.account, icon: UserRound },
+      { label: "Settings", href: ROUTES.settings, icon: Settings },
     ],
   },
 ];
 
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+/**
+ * Full nav items for route matching — includes secondary pages under primary categories.
+ * These don't appear in the sidebar but are matched for breadcrumbs and active state.
+ */
+const SECONDARY_ITEMS: NavItem[] = [
+  { label: "Categories", href: ROUTES.categories, icon: Shapes, permission: "categories:view" },
+  { label: "Brands", href: ROUTES.brands, icon: Tag, permission: "brands:view" },
+  { label: "Inventory", href: ROUTES.inventory, icon: Boxes, permission: "inventory:view" },
+  { label: "Media", href: ROUTES.media, icon: Images, permission: "media:view" },
+  { label: "Returns", href: ROUTES.returns, icon: RotateCcw, permission: "orders:view" },
+  { label: "Payments", href: ROUTES.payments, icon: CreditCard, permission: "payments:view" },
+  { label: "Discounts", href: ROUTES.discounts, icon: TicketPercent, permission: "discounts:view" },
+  { label: "Delivery rates", href: ROUTES.deliveryRates, icon: Truck, permission: "delivery:view" },
+  { label: "Chat", href: ROUTES.chat, icon: MessagesSquare, permission: "chat:view" },
+  { label: "Reviews", href: ROUTES.reviews, icon: MessageSquareQuote, permission: "reviews:view" },
+  { label: "Theme store", href: ROUTES.themeStore, icon: Store, permission: "themes:view" },
+  { label: "Payment settings", href: ROUTES.paymentSettings, icon: CreditCard, permission: "payments:manage" },
+  { label: "Store address", href: ROUTES.storeAddress, icon: Globe, permission: "settings:view" },
+  { label: "API keys", href: ROUTES.apiKeys, icon: KeyRound, permission: "api_keys:manage" },
+  { label: "Demo data", href: ROUTES.demoData, icon: Database, permission: "owner" },
+  { label: "Staff", href: ROUTES.staff, icon: UserCog, permission: "staff:view" },
+  { label: "Roles", href: ROUTES.roles, icon: ShieldCheck, permission: "staff:view" },
+  { label: "Audit log", href: ROUTES.auditLog, icon: History, permission: "staff:manage" },
+  { label: "Subscription", href: ROUTES.subscription, icon: Crown },
+  { label: "Feature toggles", href: ROUTES.featureToggles, icon: Settings, permission: "feature_toggles:view" },
+  { label: "Your account", href: ROUTES.account, icon: UserRound },
+  { label: "Open POS", href: ROUTES.posRegister, icon: ShoppingCart, permission: "pos:view" },
+];
+
+export const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((group) => group.items), ...SECONDARY_ITEMS];
 
 /** The nav item that owns a pathname (e.g. /products/12/edit → Products). The most specific match wins. */
 export function navItemForPath(pathname: string): NavItem | undefined {

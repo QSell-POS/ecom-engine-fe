@@ -27,6 +27,8 @@ export const ROUTES = {
   auditLog: "/settings/audit-log",
   paymentSettings: "/settings/payments",
   subscription: "/settings/subscription",
+  featureToggles: "/settings/feature-toggles",
   account: "/settings/account",
+  settings: "/settings/account",
   posRegister: "/register",
 };

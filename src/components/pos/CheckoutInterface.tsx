@@ -4,10 +4,11 @@ import { useState, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Pause, CreditCard, LayoutGrid, Search as SearchIcon, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Product } from "@/lib/api/product/types";
-import type { Register, Shift, HeldCart } from "@/lib/api/pos/types";
+import type { Register, Shift, HeldCart, PosSale } from "@/lib/api/pos/types";
 import type { PaymentLine } from "./pos-types";
 import { ProductSearch } from "./ProductSearch";
 import { CartPanel } from "./CartPanel";
@@ -19,12 +20,14 @@ import { CustomerQuickCreate } from "./checkout/customer-quick-create";
 import { usePosCheckout } from "@/hooks/use-pos-checkout";
 import { useBarcodeScanner } from "@/hooks/use-barcode-scanner";
 import { useContact } from "@/hooks/use-contact";
-import { createPosSaleAction, holdCartAction, recallCartAction } from "@/lib/api/pos/action";
+import { createPosSaleAction, createDirectPosSaleAction, holdCartAction, markPosSalePrintedAction, recallCartAction } from "@/lib/api/pos/action";
+import { Receipt } from "./checkout/receipt";
 
 interface CheckoutInterfaceProps {
   products: Product[];
   register: Register;
-  shift: Shift;
+  /** Null when the organization has register sessions turned off. */
+  shift: Shift | null;
   heldCarts?: HeldCart[];
 }
 
@@ -37,6 +40,7 @@ export function CheckoutInterface({ products, register, shift, heldCarts: initia
   const [submitting, setSubmitting] = useState(false);
   const [variantProduct, setVariantProduct] = useState<Product | null>(null);
   const [heldCarts, setHeldCarts] = useState<HeldCart[]>(initialHeld ?? []);
+  const [receiptSale, setReceiptSale] = useState<PosSale | null>(null);
 
   useEffect(() => {
     if (!lastScannedBarcode) return;
@@ -88,21 +92,21 @@ export function CheckoutInterface({ products, register, shift, heldCarts: initia
         cartDiscountAmount: checkout.cartDiscount > 0 ? checkout.cartDiscount : undefined,
         buyerName: contact.selectedContact?.name,
       };
-      const result = await createPosSaleAction({
-        shiftId: shift.id,
-        registerId: register.id,
-        data: saleData,
-      });
+      const result = shift
+        ? await createPosSaleAction({ shiftId: shift.id, registerId: register.id, data: saleData })
+        : await createDirectPosSaleAction({ registerId: register.id, data: saleData });
       if (result?.serverError) {
         toast.error(result.serverError);
         return;
       }
+      const sale = result?.data?.sale ?? null;
       toast.success("Sale completed", {
-        description: result?.data?.sale?.billNumber ? `Bill #${result.data.sale.billNumber}` : undefined,
+        description: sale?.billNumber ? `Bill #${sale.billNumber}` : undefined,
       });
       checkout.clearCart();
       contact.setSelectedContact(null);
       setPaymentOpen(false);
+      if (sale) setReceiptSale(sale);
     } catch (err: any) {
       toast.error(err.message ?? "Failed to complete sale");
     } finally {
@@ -111,6 +115,10 @@ export function CheckoutInterface({ products, register, shift, heldCarts: initia
   }
 
   async function handleHold() {
+    if (!shift) {
+      toast.error("Held carts require register sessions");
+      return;
+    }
     try {
       const result = await holdCartAction({
         shiftId: shift.id,
@@ -207,7 +215,7 @@ export function CheckoutInterface({ products, register, shift, heldCarts: initia
 
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" disabled={checkout.items.length === 0} onClick={handleHold} className="min-h-[44px]">
+            <Button variant="outline" disabled={checkout.items.length === 0 || !shift} onClick={handleHold} className="min-h-[44px]">
               <Pause className="size-4 mr-2" /> Hold
             </Button>
             <Button disabled={checkout.items.length === 0} onClick={() => setPaymentOpen(true)} className="min-h-[44px]">
@@ -248,6 +256,24 @@ export function CheckoutInterface({ products, register, shift, heldCarts: initia
         submitting={submitting}
         contactId={contact.selectedContact?.id}
       />
+
+      <Dialog open={receiptSale !== null} onOpenChange={(open) => !open && setReceiptSale(null)}>
+        <DialogContent className="max-h-[90vh] max-w-md overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Receipt {receiptSale?.billNumber ? `#${receiptSale.billNumber}` : ""}</DialogTitle>
+          </DialogHeader>
+          {receiptSale && (
+            <Receipt
+              sale={receiptSale}
+              businessName={register.name}
+              onBeforePrint={async () => {
+                const result = await markPosSalePrintedAction({ id: receiptSale.id });
+                if (result?.data?.sale) setReceiptSale(result.data.sale);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <VariantPicker
         product={variantProduct}

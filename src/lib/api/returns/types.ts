@@ -2,26 +2,34 @@ import type { Decimal } from "@/lib/api/shared/types";
 import type { OrderChannel, OrderItem, OrderStatus, PaymentMethod } from "@/lib/api/order/types";
 
 /**
- * Returns, refunds and exchanges (RMAs) on delivered orders.
+ * Returns and refunds (RMAs) on delivered orders.
  *
  * requested ─┬─> approved ──> completed
  *            ├─> rejected
  *            └─> cancelled (the shopper withdrew it)
  *
- * Stock, money and replacements only move on `completed`, in one transaction
- * on the API: returned units are restocked (unless written off), the refund is
- * recorded on the order and its payments, and exchange replacements leave
- * stock. A return the store opens itself starts at `approved`.
+ * Stock and money only move on `completed`, in one transaction on the API:
+ * returned units are restocked (unless written off), the refund is recorded on
+ * the order and its payments, and a credit note is issued for a store-credit
+ * settlement. A return the store opens itself starts at `approved`.
  */
-export const RETURN_TYPES = ["return_refund", "exchange"] as const;
+export const RETURN_TYPES = ["return_refund"] as const;
 export type ReturnType = (typeof RETURN_TYPES)[number];
+
+/** How the value goes back: refund to the original method, or store credit on the contact. */
+export const SETTLEMENT_TYPES = ["refund", "store_credit"] as const;
+export type SettlementType = (typeof SETTLEMENT_TYPES)[number];
+
+export const SETTLEMENT_LABELS: Record<SettlementType, string> = {
+  refund: "Refund to original method",
+  store_credit: "Store credit",
+};
 
 export const RETURN_STATUSES = ["requested", "approved", "rejected", "completed", "cancelled"] as const;
 export type ReturnStatus = (typeof RETURN_STATUSES)[number];
 
 export const RETURN_TYPE_LABELS: Record<ReturnType, string> = {
   return_refund: "Return & refund",
-  exchange: "Exchange",
 };
 
 export const RETURN_STATUS_META: Record<ReturnStatus, { label: string; tone: "warning" | "info" | "danger" | "success" | "neutral" }> = {
@@ -49,9 +57,7 @@ export type OrderReturnItem = {
   productNameSnapshot: string;
   quantity: number;
   unitPrice: Decimal | number;
-  replacementProductId?: string | null;
-  replacementNameSnapshot?: string | null;
-  replacementUnitPrice?: Decimal | number | null;
+  productVariantId?: string | null;
 };
 
 export type OrderReturn = {
@@ -69,10 +75,9 @@ export type OrderReturn = {
   restock: boolean;
   /** Value of the returned lines, net of the order's discount. */
   returnedValue: Decimal | number;
-  replacementValue: Decimal | number;
   refundAmount: Decimal | number;
-  /** Exchange: what the customer still owes for a pricier replacement. */
-  amountDue: Decimal | number;
+  /** Set when the refund was settled as store credit. */
+  creditNoteId?: string | null;
   refundMethod?: PaymentMethod | string | null;
   refundReference?: string | null;
   handledByName?: string | null;

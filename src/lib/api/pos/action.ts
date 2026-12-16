@@ -13,6 +13,9 @@ import {
   openShift,
   closeShift,
   createPosSale,
+  createDirectPosSale,
+  getPosSale,
+  markPosSalePrinted,
   voidSale,
   holdCart,
   recallCart,
@@ -46,10 +49,30 @@ export const closeShiftAction = authActionClient
 export const createPosSaleAction = authActionClient
   .inputSchema(z.object({ shiftId: z.string(), registerId: z.string(), data: z.any() }))
   .action(async ({ parsedInput: { shiftId, registerId, data } }) => {
-    const sale = await createPosSale(shiftId, registerId, data);
+    const created = await createPosSale(shiftId, registerId, data);
+    const sale = await getPosSale(created.id);
     updateTag(POS_SALES_TAG);
     updateTag(POS_SHIFTS_TAG);
     updateTag(INVENTORY_TAG);
+    return { sale };
+  });
+
+export const createDirectPosSaleAction = authActionClient
+  .inputSchema(z.object({ registerId: z.string(), data: z.any() }))
+  .action(async ({ parsedInput: { registerId, data } }) => {
+    const created = await createDirectPosSale(registerId, data);
+    const sale = await getPosSale(created.id);
+    updateTag(POS_SALES_TAG);
+    updateTag(POS_SHIFTS_TAG);
+    updateTag(INVENTORY_TAG);
+    return { sale };
+  });
+
+export const markPosSalePrintedAction = authActionClient
+  .inputSchema(z.object({ id: z.string() }))
+  .action(async ({ parsedInput: { id } }) => {
+    const sale = await markPosSalePrinted(id);
+    updateTag(POS_SALES_TAG);
     return { sale };
   });
 

@@ -75,11 +75,11 @@ export interface CustomerApi {
   previewDiscount(input: { discountCode: string; items: { productId: string; quantity: number }[] }): Promise<
     { valid: true; code: string; name: string; type: string; amount: number } | { valid: false; error: string }
   >;
-  /** `productId` only — the catalog has no variants. */
-  addToCart(input: { productId: string; quantity: number }): Promise<Cart>;
+  /** Omit `productVariantId` for a simple product. */
+  addToCart(input: { productId: string; productVariantId?: string; quantity: number }): Promise<Cart>;
   /** `quantity` is the new absolute amount; the API itself takes a signed delta. */
-  updateCartLine(productId: string, quantity: number): Promise<Cart>;
-  removeCartLine(productId: string): Promise<Cart>;
+  updateCartLine(productId: string, productVariantId: string | undefined, quantity: number): Promise<Cart>;
+  removeCartLine(productId: string, productVariantId?: string): Promise<Cart>;
 
   getWishlist(): Promise<WishlistItem[]>;
   /** Toggling is idempotent, so add and remove are the same call. */
@@ -97,7 +97,7 @@ export interface CustomerApi {
   listOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | null>;
   /** Creates the order. cod orders are placed outright; esewa/khalti need a follow-up redirect — see `initiatePayment`. */
-  placeOrder(input: { addressId: string; items: { productId: string; quantity: number }[]; paymentMethod: CheckoutPaymentMethod; discountCode?: string }): Promise<Order>;
+  placeOrder(input: { addressId: string; items: { productId: string; productVariantId?: string; quantity: number }[]; paymentMethod: CheckoutPaymentMethod; discountCode?: string }): Promise<Order>;
   /** Where to send the shopper for esewa/khalti. Never called for cod. */
   initiatePayment(orderId: string): Promise<{
     redirectUrl: string | null;
@@ -114,7 +114,7 @@ export interface CustomerApi {
   cancelOrder(orderId: string): Promise<Order>;
   /** The order's returns, and whether (and how much) can still be returned. Storefront orders, delivered, within the return window. */
   getOrderReturns(orderId: string): Promise<{ returns: StoreReturn[]; eligibility: StoreReturnEligibility }>;
-  /** Ask the store for a return or exchange; nothing moves until the store processes it. */
+  /** Ask the store for a return; nothing moves until the store processes it. */
   requestReturn(orderId: string, input: ReturnRequestInput): Promise<StoreReturn>;
   /** Withdraw a request the store hasn't acted on yet. */
   cancelReturn(orderId: string, returnId: string): Promise<StoreReturn>;

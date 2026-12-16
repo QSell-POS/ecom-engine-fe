@@ -57,7 +57,7 @@ export interface ShiftCashEvent {
 export interface PosSale {
   id: string;
   orderId: string;
-  shiftId: string;
+  shiftId: string | null;
   registerId: string;
   receiptNumber: string | null;
   contactId: string | null;
@@ -83,8 +83,12 @@ export interface PosSale {
 export interface PosSaleItem {
   id: string;
   productId: string;
-  productName?: string;
+  productName: string;
+  productSku: string;
+  productBarcode: string | null;
   productVariantId: string | null;
+  variantName: string | null;
+  attributes: Record<string, string> | null;
   quantity: number;
   unitPrice: number;
   discountAmount: number;
@@ -95,6 +99,8 @@ export interface PosSalePayment {
   method: string;
   amount: number;
   reference: string | null;
+  status: string;
+  paidAt: string | null;
 }
 
 export interface HeldCart {

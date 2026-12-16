@@ -77,7 +77,7 @@ export function PosReports({ shifts, sales, irdStatus, cashEvents = [], register
 
   const filteredSales = useMemo(() => {
     const shiftIds = new Set(filteredShifts.map((s) => s.id));
-    return sales.filter((s) => shiftIds.has(s.shiftId));
+    return sales.filter((s) => s.shiftId !== null && shiftIds.has(s.shiftId));
   }, [sales, filteredShifts]);
 
   const filteredEvents = useMemo(() => {

@@ -24,6 +24,13 @@ export const MODULES = {
   shifts: ["view", "open", "close", "manage"],
   pos_returns: ["view", "create", "approve"],
   purchases: ["view", "create", "update", "delete", "receive"],
+  finance: ["view", "manage"],
+  contacts: ["view", "create", "update", "delete", "merge"],
+  warehouses: ["view", "manage"],
+  ird: ["view", "sync"],
+  crm: ["view", "manage"],
+  notifications: ["view", "manage"],
+  feature_toggles: ["view", "manage"],
 } as const;
 
 export type PermissionModule = keyof typeof MODULES;
@@ -50,6 +57,13 @@ export const MODULE_LABELS: Record<string, string> = {
   shifts: "Shifts",
   pos_returns: "POS Returns",
   purchases: "Purchases",
+  finance: "Finance",
+  contacts: "Contacts",
+  warehouses: "Warehouses",
+  ird: "IRD / CBMS",
+  crm: "CRM",
+  notifications: "Notifications",
+  feature_toggles: "Feature toggles",
 };
 
 export const ACTION_LABELS: Record<string, string> = {

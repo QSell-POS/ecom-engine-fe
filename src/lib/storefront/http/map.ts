@@ -15,9 +15,9 @@ import { discountState } from "@/lib/api/discount/types";
  * The two do not line up exactly, and the gaps are filled honestly rather than
  * invented:
  *
- * - **Variants and options.** The API has one price per product, so each maps
- *   to a single variant. Themes that render a size or colour picker get one
- *   choice, which is the truth.
+ * - **Variants and options.** Each active API variant maps to a storefront
+ *   variant, with its attribute values as the selected options. Products with
+ *   no variants get one synthetic variant keyed by the product id.
  * - **Stock numbers.** The storefront view reports stock as a boolean, so the
  *   variant's `inventory` is 1 or 0 — enough for "add to cart" or "sold out",
  *   not for "only 3 left".
@@ -83,28 +83,80 @@ function findApplicableDiscount(product: ApiProduct, discounts: Discount[]): Dis
   return null;
 }
 
+function applyDiscount(price: number, discount: Discount | null): { price: number; save: number | null } {
+  if (!discount) return { price, save: null };
+  const val = Number(discount.discountValue);
+  const discounted =
+    discount.type === "percentage"
+      ? Math.round(price * (1 - val / 100) * 100) / 100
+      : Math.max(0, price - val);
+  return discounted < price ? { price: discounted, save: price } : { price, save: null };
+}
+
 export function mapProduct(product: ApiProduct, discounts: Discount[] = []): Product {
-  const price = toAmount(product.sellingPrice);
+  const basePrice = toAmount(product.sellingPrice);
   const baseCompareAtPrice = product.compareAtPrice ? toAmount(product.compareAtPrice) : null;
-  const available = inStockNow(product);
-
-  let effectivePrice = price;
-  let effectiveCompareAtPrice = baseCompareAtPrice && baseCompareAtPrice > price ? baseCompareAtPrice : null;
-
+  const fallbackAvailable = inStockNow(product);
   const discount = findApplicableDiscount(product, discounts);
-  if (discount) {
-    const val = Number(discount.discountValue);
-    const discountedPrice =
-      discount.type === "percentage"
-        ? Math.round(price * (1 - val / 100) * 100) / 100
-        : Math.max(0, price - val);
-    if (discountedPrice < price) {
-      effectiveCompareAtPrice = baseCompareAtPrice ?? price;
-      effectivePrice = discountedPrice;
-    }
-  }
 
-  const isSale = effectiveCompareAtPrice !== null && effectiveCompareAtPrice > effectivePrice;
+  const apiVariants = (product.variants ?? []).filter((variant) => variant.status !== "archived");
+
+  const variants =
+    apiVariants.length > 0
+      ? apiVariants.map((variant) => {
+          const rawPrice = toAmount((variant.effectivePrice ?? variant.sellingPrice ?? product.sellingPrice) as never);
+          const { price, save } = applyDiscount(rawPrice, discount);
+          const compareRaw = baseCompareAtPrice && baseCompareAtPrice > rawPrice ? baseCompareAtPrice : null;
+          const compareAtPrice = save ?? compareRaw;
+          const variantAvailable =
+            typeof variant.inStock === "boolean"
+              ? variant.inStock
+              : variant.inventory
+                ? availableStock({ inventory: variant.inventory }) > 0
+                : rawPrice > 0 && fallbackAvailable;
+          return {
+            id: variant.id,
+            title:
+              variant.variantName ||
+              Object.values(variant.attributeValues ?? {}).join(" / ") ||
+              product.name,
+            options: { ...(variant.attributeValues ?? {}) },
+            sku: variant.sku ?? "",
+            price,
+            compareAtPrice: compareAtPrice && compareAtPrice > price ? compareAtPrice : null,
+            inventory: variantAvailable ? 1 : 0,
+          };
+        })
+      : (() => {
+          const { price, save } = applyDiscount(basePrice, discount);
+          const compareAtPrice = save ?? (baseCompareAtPrice && baseCompareAtPrice > basePrice ? baseCompareAtPrice : null);
+          return [
+            {
+              id: product.id,
+              title: product.name,
+              options: {},
+              sku: product.sku ?? "",
+              price,
+              compareAtPrice: compareAtPrice && compareAtPrice > price ? compareAtPrice : null,
+              inventory: product.inventory
+                ? fallbackAvailable
+                  ? 1
+                  : 0
+                : fallbackAvailable
+                  ? 1
+                  : 0,
+            },
+          ];
+        })();
+
+  const available = variants.some((variant) => variant.inventory > 0);
+  const lowest = variants.reduce(
+    (min, variant) => (variant.price < min.price || (variant.price === min.price && !min.compareAtPrice && variant.compareAtPrice) ? variant : min),
+    variants[0],
+  );
+  const price = lowest?.price ?? basePrice;
+  const effectiveCompareAtPrice = lowest?.compareAtPrice ?? null;
+  const isSale = variants.some((variant) => variant.compareAtPrice !== null);
 
   return {
     id: product.id,
@@ -117,27 +169,14 @@ export function mapProduct(product: ApiProduct, discounts: Discount[] = []): Pro
     collections: collectionsFor(product.badges),
     tags: (product.tags ?? []).map((tag) => tag.name),
     images: images(product),
-    price: effectivePrice,
-    compareAtPrice: effectiveCompareAtPrice,
+    price,
+    compareAtPrice: effectiveCompareAtPrice && effectiveCompareAtPrice > price ? effectiveCompareAtPrice : null,
     // One option set per attribute, for themes that render swatches.
     options: (product.attributes ?? []).map((attribute) => ({
       name: attribute.name,
       values: attribute.values.map((value) => ({ value })),
     })),
-    // A single variant, because that is all the API models.
-    variants: [
-      {
-        id: product.id,
-        title: product.name,
-        options: {},
-        sku: product.sku ?? "",
-        price: effectivePrice,
-        compareAtPrice: effectiveCompareAtPrice,
-        // The storefront view carries no counts, only a boolean, so a
-        // theme's "3 left" badge has nothing to show. 1 means "buyable".
-        inventory: product.inventory ? availableStock(product) : available ? 1 : 0,
-      },
-    ],
+    variants,
     rating: { average: 0, count: 0 },
     badges: mapBadges(product, available, isSale),
     available,

@@ -13,6 +13,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { navItemForPath } from "@/lib/constants/nav";
+import { GlobalSearch } from "@/components/global/global-search";
+import { NotificationBell } from "@/components/global/notification-bell";
 
 const SUBPAGE_LABELS: Record<string, string> = { create: "New", edit: "Edit" };
 
@@ -49,6 +51,10 @@ export function AdminNavbar() {
           )}
         </BreadcrumbList>
       </Breadcrumb>
+      <div className="ml-auto flex items-center gap-2">
+        <NotificationBell />
+      </div>
+      <GlobalSearch context="commerce" />
     </header>
   );
 }

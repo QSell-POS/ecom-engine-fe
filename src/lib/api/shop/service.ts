@@ -30,8 +30,9 @@ export async function changeCartItem(data: CartItemPayload) {
   return apiClient<ShopCart>("/cart/items", { method: "POST", body: data, auth: "customer" });
 }
 
-export async function removeCartItem(productId: string) {
-  return apiClient<ShopCart>(`/cart/items/${productId}`, { method: "DELETE", auth: "customer" });
+export async function removeCartItem(productId: string, productVariantId?: string) {
+  const query = productVariantId ? `?productVariantId=${encodeURIComponent(productVariantId)}` : "";
+  return apiClient<ShopCart>(`/cart/items/${productId}${query}`, { method: "DELETE", auth: "customer" });
 }
 
 export async function clearCart() {

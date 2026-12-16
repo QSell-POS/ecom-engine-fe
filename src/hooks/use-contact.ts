@@ -1,18 +1,10 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { quickCreateContactAction, searchContactsAction } from "@/lib/api/contacts/action";
+import type { ContactWithBalances } from "@/lib/api/contacts/types";
 
-export interface Contact {
-  id: string;
-  name: string;
-  businessName?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  roles?: string[];
-  dueBalance?: number;
-  storeCreditBalance?: number;
-  loyaltyPoints?: number;
-}
+export type Contact = ContactWithBalances;
 
 export function useContact() {
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
@@ -26,15 +18,8 @@ export function useContact() {
     }
     setSearching(true);
     try {
-      const res = await fetch(`/api/proxy/admin/contacts?search=${encodeURIComponent(query)}&limit=10`, {
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSearchResults(Array.isArray(data) ? data : data.data ?? []);
-      } else {
-        setSearchResults([]);
-      }
+      const result = await searchContactsAction({ query });
+      setSearchResults(result?.data?.contacts ?? []);
     } catch {
       setSearchResults([]);
     } finally {
@@ -44,18 +29,10 @@ export function useContact() {
 
   const quickCreate = useCallback(async (name: string, phone: string): Promise<Contact | null> => {
     try {
-      const res = await fetch("/api/proxy/admin/contacts/quick-create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ name, phone, roles: ["customer"] }),
-      });
-      if (res.ok) {
-        const contact = await res.json();
-        setSelectedContact(contact);
-        return contact;
-      }
-      return null;
+      const result = await quickCreateContactAction({ name, phone, roles: ["customer"] });
+      const contact = result?.data?.contact ?? null;
+      if (contact) setSelectedContact(contact);
+      return contact;
     } catch {
       return null;
     }

@@ -143,7 +143,7 @@ export function CheckoutView() {
     try {
       const result = await api.previewDiscount({
         discountCode: discountCode.trim(),
-        items: cart.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+        items: cart.lines.map((line) => ({ productId: line.productId, productVariantId: line.variantId, quantity: line.quantity })),
       });
       setDiscountResult(result);
     } catch {
@@ -181,7 +181,7 @@ export function CheckoutView() {
 
       const order = await api.placeOrder({
         addressId: resolvedAddressId,
-        items: cart.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+        items: cart.lines.map((line) => ({ productId: line.productId, productVariantId: line.variantId, quantity: line.quantity })),
         paymentMethod,
         discountCode: discountResult?.valid ? discountResult.code : undefined,
       });
@@ -322,6 +322,7 @@ export function CheckoutView() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{line.name}</p>
+                  {line.variantName && <p className="truncate text-xs text-(--sf-muted)">{line.variantName}</p>}
                 </div>
                 <span className="tabular-nums">{formatMoney(line.price * line.quantity, currency)}</span>
               </li>
@@ -362,6 +363,7 @@ export function OrderSummaryCard({ order }: { order: Order }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-medium">{line.name}</p>
+              {line.variantName && <p className="text-xs text-(--sf-muted)">{line.variantName}</p>}
               <p className="text-(--sf-muted)">Qty {line.quantity}</p>
             </div>
             <span className="tabular-nums">{formatMoney(line.price * line.quantity, currency)}</span>

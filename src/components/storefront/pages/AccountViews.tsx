@@ -369,9 +369,7 @@ function ReturnsList() {
               return (
                 <li key={rma.id} className="space-y-2 rounded-(--sf-radius) border border-(--sf-line) p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium">
-                      {rma.number} · {rma.type === "exchange" ? "Exchange" : "Return & refund"}
-                    </p>
+                    <p className="font-medium">{rma.number} · Return &amp; refund</p>
                     <span className="inline-flex items-center gap-1.5 text-xs">
                       <span className={cn("size-1.5 rounded-full", status.tone)} /> {status.label}
                     </span>
@@ -380,14 +378,14 @@ function ReturnsList() {
                     {rma.lines.map((line) => (
                       <li key={line.orderLineId}>
                         {line.quantity} × {line.name}
-                        {rma.type === "exchange" && line.replacementName && line.replacementName !== line.name && ` → ${line.replacementName}`}
+                        {line.variantName && ` (${line.variantName})`}
                       </li>
                     ))}
                   </ul>
                   <p className="text-(--sf-muted)">
                     {status.text}
                     {rma.status === "completed" && rma.refundAmount > 0 && ` ${formatMoney(rma.refundAmount)} refunded.`}
-                    {rma.status === "completed" && rma.amountDue > 0 && ` ${formatMoney(rma.amountDue)} due for the replacement.`}
+                    {rma.status === "completed" && rma.creditNoteId && " Store credit issued."}
                   </p>
                   {rma.storeNote && <p className="whitespace-pre-line">Store: {rma.storeNote}</p>}
                   <p className="text-xs text-(--sf-muted)">{formatDate(rma.createdAt)}</p>

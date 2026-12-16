@@ -156,9 +156,14 @@ export type StoreProfile = {
 // ---------------------------------------------------------------------------
 
 export type CartLine = {
-  /** The product id — this backend has no separate cart-line id to key on. */
+  /** The cart line's own id — distinct per product/variant pair. */
   id: string;
   productId: string;
+  /** Set when the line is a specific variant of the product. */
+  variantId?: string;
+  /** Human-readable variant label, e.g. "Black / M". */
+  variantName?: string;
+  sku?: string;
   slug: string;
   name: string;
   image: StoreImage;
@@ -210,23 +215,23 @@ export type Address = AddressInput & { id: string; isDefault: boolean };
 export type OrderStatus = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
 
 /** A frozen snapshot: name, sku, attributes and price, nothing else — no image, no slug. */
-export type OrderLine = { id: string; productId: string; name: string; sku: string; quantity: number; price: number };
+export type OrderLine = { id: string; productId: string; name: string; variantName?: string | null; sku: string; quantity: number; price: number };
 
 export type CheckoutPaymentMethod = "cod" | "esewa" | "khalti";
 
-/** A return or exchange the shopper asked for (see lib/api/returns for the full lifecycle). */
+/** A return the shopper asked for (see lib/api/returns for the full lifecycle). */
 export type StoreReturn = {
   id: string;
   number: string;
-  type: "return_refund" | "exchange";
+  type: "return_refund";
   status: "requested" | "approved" | "rejected" | "completed" | "cancelled";
   reason: string;
   note: string | null;
   /** The store's reply (e.g. why it was rejected). */
   storeNote: string | null;
-  lines: { orderLineId: string; name: string; quantity: number; replacementName: string | null }[];
+  lines: { orderLineId: string; name: string; variantName?: string | null; quantity: number }[];
   refundAmount: number;
-  amountDue: number;
+  creditNoteId?: string | null;
   createdAt: string;
   completedAt: string | null;
 };

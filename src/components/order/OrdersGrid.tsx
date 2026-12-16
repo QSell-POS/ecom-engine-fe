@@ -8,7 +8,7 @@ import { DataGrid, type ActionOutcome, type BulkAction, type RowAction } from "@
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { StatusLabel } from "@/components/common/StatusLabel";
 import { updateOrderStatusAction } from "@/lib/api/order/action";
-import { orderColumns, orderStatuses } from "@/lib/api/order/grid";
+import { orderColumns, orderStatuses, paymentStatuses } from "@/lib/api/order/grid";
 import { canTransition, orderCustomerName, type Order, type OrderStatus } from "@/lib/api/order/types";
 import { clientSource } from "@/lib/data-grid";
 import { OrderDetail } from "./OrderDetail";
@@ -128,6 +128,11 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
         status: (order) => {
           const status = orderStatuses[order.status];
           return status ? <StatusLabel tone={status.tone}>{status.label}</StatusLabel> : <span>{order.status}</span>;
+        },
+        paymentStatus: (order) => {
+          if (!order.paymentStatus) return <span className="text-muted-foreground">—</span>;
+          const ps = paymentStatuses[order.paymentStatus];
+          return ps ? <StatusLabel tone={ps.tone}>{ps.label}</StatusLabel> : <span>{order.paymentStatus}</span>;
         },
       }}
       emptyState={

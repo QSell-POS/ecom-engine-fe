@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SetupWizardHost } from "@/components/global/setup-wizard-host";
 import { StatusLabel, type StatusTone } from "@/components/common/StatusLabel";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { fetchDashboard, type DashboardData } from "@/lib/api/analytics";
 import { getStoreProfile } from "@/lib/api/theme/service";
+import { getActivatedApps } from "@/lib/api/launcher/service";
 import { DEFAULT_CURRENCY } from "@/lib/constants/money";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -194,15 +196,17 @@ const EMPTY_DASHBOARD: DashboardData = {
 
 export default async function DashboardPage() {
   const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
-  const [data, profile] = await Promise.all([
+  const [data, profile, activatedApps] = await Promise.all([
     fetchDashboard().catch((err) => { console.error("[dashboard] analytics fetch failed:", err); return EMPTY_DASHBOARD; }),
     getStoreProfile().catch(() => null),
+    getActivatedApps().catch(() => []),
   ]);
   const currency = profile?.currency || DEFAULT_CURRENCY;
 
   return (
     <>
       <PageHeader title="Overview" description={`${today} · Here's how your store is doing this month.`} />
+      <SetupWizardHost apps={activatedApps.map((app) => app.id)} />
       <DashboardContent data={data} currency={currency} />
     </>
   );

@@ -1,5 +1,11 @@
 import { defineColumns } from "@/lib/data-grid";
 import type { SubscriptionPlan } from "./types";
+import { APP_META, type AppId } from "@/lib/api/launcher/types";
+
+function appLabel(app: string | null) {
+  if (!app) return "All apps";
+  return APP_META[app as AppId]?.name ?? app;
+}
 
 export const planStatuses = {
   active: { label: "Active", tone: "success" as const },
@@ -31,6 +37,13 @@ export const planColumns = defineColumns<SubscriptionPlan>([
     accessor: "slug",
     width: 140,
     mobile: { role: "subtitle" },
+  },
+  {
+    id: "app",
+    header: "App",
+    accessor: (p) => appLabel(p.app),
+    width: 120,
+    filter: { type: "multiselect" },
   },
   {
     id: "status",

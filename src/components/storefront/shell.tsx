@@ -370,6 +370,9 @@ export function CartDrawer() {
                         >
                           {line.name}
                         </StoreLink>
+                        {line.variantName && (
+                          <p className="truncate text-xs text-(--sf-muted)">{line.variantName}</p>
+                        )}
                       </div>
                       <Price
                         price={line.price * line.quantity}

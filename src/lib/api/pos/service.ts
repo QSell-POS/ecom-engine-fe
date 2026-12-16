@@ -76,12 +76,25 @@ export async function createPosSale(shiftId: string, registerId: string, data: a
   });
 }
 
+/** Sale without a shift when register sessions are turned off for the organization. */
+export async function createDirectPosSale(registerId: string, data: any) {
+  return apiClient<PosSale>("/admin/pos/sales", {
+    method: "POST",
+    body: { registerId, ...data },
+    auth: "owner",
+  });
+}
+
 export async function getShiftSales(shiftId: string) {
   return apiClient<PosSale[]>(`/admin/pos/shifts/${shiftId}/sales`, { auth: "owner", tags: [POS_SALES_TAG] });
 }
 
 export async function getPosSale(id: string) {
   return apiClient<PosSale>(`/admin/pos/sales/${id}`, { auth: "owner", tags: [POS_SALES_TAG] });
+}
+
+export async function markPosSalePrinted(id: string) {
+  return apiClient<PosSale>(`/admin/pos/sales/${id}/print`, { method: "POST", auth: "owner" });
 }
 
 export async function voidSale(id: string) {

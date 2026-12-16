@@ -5,6 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { DetailFields, DetailSection } from "@/components/data-grid";
 import { ENTITLEMENT_LABELS } from "@/lib/api/subscription/constants";
 import type { SubscriptionPlan } from "@/lib/api/subscription/types";
+import { APP_META, type AppId } from "@/lib/api/launcher/types";
+
+function appLabel(app: string | null) {
+  if (!app) return "All apps (platform plan)";
+  return APP_META[app as AppId]?.name ?? app;
+}
 
 const dateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 const date = (value?: string) => (value ? dateTime.format(new Date(value)) : null);
@@ -28,6 +34,7 @@ export function PlanDetail({ plan }: { plan: SubscriptionPlan }) {
         <DetailFields
           items={[
             ["Slug", plan.slug],
+            ["App", appLabel(plan.app)],
             ["Default plan", plan.isDefault ? "Yes" : "No"],
             ["Show on landing page", plan.showOnLandingPage ? "Yes" : "No"],
             ["Sort order", plan.sortOrder],

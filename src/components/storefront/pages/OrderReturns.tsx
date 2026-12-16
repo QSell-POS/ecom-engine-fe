@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowRightLeft, Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate, formatMoney } from "@/lib/storefront/format";
 import type { Order, StoreReturn, StoreReturnEligibility } from "@/lib/storefront/types";
@@ -21,9 +21,9 @@ const STATUS: Record<StoreReturn["status"], { label: string; tone: string; text:
 };
 
 /**
- * Returns and exchanges on a delivered order: what has been asked for so far,
- * and a "Request return / exchange" button while the order is eligible
- * (storefront orders, within the return window, with something left to return).
+ * Returns on a delivered order: what has been asked for so far, and a
+ * "Request return" button while the order is eligible (storefront orders,
+ * within the return window, with something left to return).
  */
 export function OrderReturnsPanel({ order }: { order: Order }) {
   const { api } = useStorefront();
@@ -69,14 +69,14 @@ export function OrderReturnsPanel({ order }: { order: Order }) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="sf-heading text-lg">Returns &amp; exchanges</h2>
+          <h2 className="sf-heading text-lg">Returns</h2>
           {eligibility.eligible && eligibility.until && (
-            <p className="text-sm text-(--sf-muted)">You can request a return or exchange until {formatDate(eligibility.until)}.</p>
+            <p className="text-sm text-(--sf-muted)">You can request a return until {formatDate(eligibility.until)}.</p>
           )}
         </div>
         {eligibility.eligible && (
           <button type="button" onClick={() => setRequesting(true)} className="sf-btn sf-btn-secondary sf-btn-sm">
-            <RotateCcw className="size-4" /> Request return / exchange
+            <RotateCcw className="size-4" /> Request return
           </button>
         )}
       </div>
@@ -88,9 +88,7 @@ export function OrderReturnsPanel({ order }: { order: Order }) {
             return (
               <li key={rma.id} className="space-y-2 rounded-(--sf-radius) border border-(--sf-line) p-4 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">
-                    {rma.number} · {rma.type === "exchange" ? "Exchange" : "Return & refund"}
-                  </p>
+                  <p className="font-medium">{rma.number} · Return &amp; refund</p>
                   <span className="inline-flex items-center gap-1.5 text-xs">
                     <span className={cn("size-1.5 rounded-full", status.tone)} /> {status.label}
                   </span>
@@ -99,14 +97,13 @@ export function OrderReturnsPanel({ order }: { order: Order }) {
                   {rma.lines.map((line) => (
                     <li key={line.orderLineId}>
                       {line.quantity} × {line.name}
-                      {rma.type === "exchange" && line.replacementName && line.replacementName !== line.name && ` → ${line.replacementName}`}
+                      {line.variantName && ` (${line.variantName})`}
                     </li>
                   ))}
                 </ul>
                 <p className="text-(--sf-muted)">
                   {status.text}
                   {rma.status === "completed" && rma.refundAmount > 0 && ` ${formatMoney(rma.refundAmount)} refunded.`}
-                  {rma.status === "completed" && rma.amountDue > 0 && ` ${formatMoney(rma.amountDue)} due for the replacement.`}
                 </p>
                 {rma.storeNote && <p className="whitespace-pre-line">Store: {rma.storeNote}</p>}
                 {rma.status === "requested" && (
@@ -148,7 +145,6 @@ function ReturnRequestDrawer({
   onDone: () => Promise<void>;
 }) {
   const { api } = useStorefront();
-  const [type, setType] = useState<StoreReturn["type"]>("return_refund");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [reason, setReason] = useState(REASONS[0]);
   const [pending, setPending] = useState(false);
@@ -172,7 +168,7 @@ function ReturnRequestDrawer({
     setPending(true);
     try {
       const rma = await api.requestReturn(order.id, {
-        type,
+        type: "return_refund",
         reason: finalReason,
         note: note || undefined,
         items: chosen.map((line) => ({ orderLineId: line.id, quantity: quantities[line.id] })),
@@ -188,29 +184,8 @@ function ReturnRequestDrawer({
   }
 
   return (
-    <SfDrawer open={open} onOpenChange={(next) => !pending && onOpenChange(next)} title="Return or exchange" description={`Order ${order.number}`}>
+    <SfDrawer open={open} onOpenChange={(next) => !pending && onOpenChange(next)} title="Return for a refund" description={`Order ${order.number}`}>
       <form onSubmit={submit} className="space-y-6 p-5">
-        <fieldset className="grid grid-cols-2 gap-2">
-          <legend className="sf-label mb-2">What would you like?</legend>
-          {(
-            [
-              ["return_refund", "Return for a refund", RotateCcw],
-              ["exchange", "Exchange for the same item", ArrowRightLeft],
-            ] as const
-          ).map(([value, label, Icon]) => (
-            <label
-              key={value}
-              className={cn(
-                "flex cursor-pointer flex-col gap-2 rounded-(--sf-radius) border p-3 text-sm transition-colors",
-                type === value ? "border-(--sf-fg)" : "border-(--sf-line) hover:border-(--sf-muted)",
-              )}
-            >
-              <input type="radio" name="return-type" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
-              <Icon className="size-4" /> {label}
-            </label>
-          ))}
-        </fieldset>
-
         <fieldset className="space-y-2">
           <legend className="sf-label mb-2">Items</legend>
           <ul className="divide-y divide-(--sf-line) rounded-(--sf-radius) border border-(--sf-line)">
@@ -221,6 +196,7 @@ function ReturnRequestDrawer({
                 <li key={line.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{line.name}</span>
+                    {line.variantName && <span className="block truncate text-xs text-(--sf-muted)">{line.variantName}</span>}
                     <span className="text-xs text-(--sf-muted)">
                       {formatMoney(line.price)} · up to {max}
                     </span>
@@ -254,14 +230,14 @@ function ReturnRequestDrawer({
 
         <div className="space-y-2">
           <label htmlFor="return-note" className="sf-label">
-            {type === "exchange" ? "What should we send instead?" : "Anything else?"} <span className="text-(--sf-muted)">(optional)</span>
+            Anything else? <span className="text-(--sf-muted)">(optional)</span>
           </label>
           <textarea
             id="return-note"
             name="return-note"
             rows={3}
             maxLength={2000}
-            placeholder={type === "exchange" ? "e.g. the same shirt in size M" : "Details that help the store"}
+            placeholder="Details that help the store"
             className="sf-input min-h-20"
           />
         </div>

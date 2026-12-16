@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, Check, PackageCheck, RotateCcw, X } from "lucide-react";
+import { Check, PackageCheck, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -26,7 +26,7 @@ export function ReturnCard({ rma, onChanged, showOrder = false }: { rma: OrderRe
   const [completing, setCompleting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const status = RETURN_STATUS_META[rma.status];
-  const Icon = rma.type === "exchange" ? ArrowRightLeft : RotateCcw;
+  const Icon = RotateCcw;
   const open = rma.status === "requested" || rma.status === "approved";
 
   function approve() {
@@ -74,12 +74,7 @@ export function ReturnCard({ rma, onChanged, showOrder = false }: { rma: OrderRe
           <li key={item.id} className="flex items-baseline justify-between gap-4 py-2">
             <span className="min-w-0">
               <span className="font-medium">{item.productNameSnapshot}</span>
-              {rma.type === "exchange" && item.replacementNameSnapshot && (
-                <span className="block text-xs text-muted-foreground">
-                  → {item.replacementNameSnapshot}
-                  {item.replacementUnitPrice != null && ` (${formatMoney(item.replacementUnitPrice)})`}
-                </span>
-              )}
+              {item.productVariantId && <span className="ml-2 font-mono text-xs text-muted-foreground">{item.productVariantId.slice(0, 8)}</span>}
             </span>
             <span className="shrink-0 tabular-nums text-muted-foreground">
               {item.quantity} × {formatMoney(item.unitPrice)}
@@ -105,12 +100,6 @@ export function ReturnCard({ rma, onChanged, showOrder = false }: { rma: OrderRe
         )}
         <dt className="text-muted-foreground">Returned value</dt>
         <dd className="tabular-nums">{formatMoney(rma.returnedValue)}</dd>
-        {rma.type === "exchange" && (
-          <>
-            <dt className="text-muted-foreground">Replacement value</dt>
-            <dd className="tabular-nums">{formatMoney(rma.replacementValue)}</dd>
-          </>
-        )}
         {rma.status === "completed" && (
           <>
             <dt className="text-muted-foreground">Refunded</dt>
@@ -118,13 +107,8 @@ export function ReturnCard({ rma, onChanged, showOrder = false }: { rma: OrderRe
               {formatMoney(rma.refundAmount)}
               {toAmount(rma.refundAmount) > 0 && rma.refundMethod && ` via ${paymentMethodLabel(rma.refundMethod)}`}
               {rma.refundReference && ` · ${rma.refundReference}`}
+              {rma.creditNoteId && ` · Store credit (credit note ${rma.creditNoteId.slice(0, 8)})`}
             </dd>
-            {toAmount(rma.amountDue) > 0 && (
-              <>
-                <dt className="text-muted-foreground">Due from customer</dt>
-                <dd className="tabular-nums">{formatMoney(rma.amountDue)}</dd>
-              </>
-            )}
             <dt className="text-muted-foreground">Stock</dt>
             <dd>{rma.restock ? "Returned items restocked" : "Written off (not restocked)"}</dd>
             <dt className="text-muted-foreground">Completed</dt>

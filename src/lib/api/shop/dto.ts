@@ -13,7 +13,7 @@ export type ShopRegisterPayload = {
 export type ShopLoginPayload = { identifier: string; password: string };
 
 /** `qty` is a signed delta, not an absolute quantity. */
-export type CartItemPayload = { productId: string; qty: number };
+export type CartItemPayload = { productId: string; productVariantId?: string; qty: number };
 
 export type AddressPayload = {
   region: string;
@@ -34,7 +34,7 @@ export type AddressPayload = {
  * the two have to be reconciled by the caller.
  */
 export type PlaceOrderPayload = {
-  items: { productId: string; quantity: number }[];
+  items: { productId: string; productVariantId?: string; quantity: number }[];
   addressId: string;
   paymentMethod: CheckoutPaymentMethod;
   discountCode?: string;

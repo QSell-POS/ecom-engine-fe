@@ -15,15 +15,16 @@ import { CheckoutInterface } from "./CheckoutInterface";
 interface RegisterPickerProps {
   registers: Register[];
   products: Product[];
+  registerSessionsEnabled?: boolean;
 }
 
-export function RegisterPicker({ registers, products }: RegisterPickerProps) {
+export function RegisterPicker({ registers, products, registerSessionsEnabled = true }: RegisterPickerProps) {
   const [selectedRegister, setSelectedRegister] = useState<Register | null>(null);
   const [activeShift, setActiveShift] = useState<Shift | null>(null);
   const [openingBalance, setOpeningBalance] = useState(0);
   const [opening, setOpening] = useState(false);
 
-  if (activeShift && selectedRegister) {
+  if (selectedRegister && (activeShift || !registerSessionsEnabled)) {
     return (
       <CheckoutInterface
         products={products}

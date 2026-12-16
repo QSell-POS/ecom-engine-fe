@@ -4,10 +4,10 @@ import { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Banknote, CreditCard, Wallet, Loader2, Gift, Star } from "lucide-react";
 import type { CartItem, PaymentLine } from "./pos-types";
+import { useFeatureToggle } from "@/hooks/use-feature-toggle";
 
 const PAYMENT_METHODS = [
   { key: "cash", label: "Cash", icon: Banknote },
@@ -21,23 +21,32 @@ interface PaymentDialogProps {
   open: boolean;
   onClose: () => void;
   items: CartItem[];
-  onSubmit: (payments: PaymentLine[], contactId?: string) => Promise<void>;
+  onSubmit: (payments: PaymentLine[], contactId?: string, isDue?: boolean) => Promise<void>;
   submitting: boolean;
   contactId?: string;
 }
 
 export function PaymentDialog({ open, onClose, items, onSubmit, submitting, contactId }: PaymentDialogProps) {
+  const loyaltyEnabled = useFeatureToggle("loyalty_programme");
+  const creditSalesEnabled = useFeatureToggle("credit_sales");
+  const [creditSale, setCreditSale] = useState(false);
   const total = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity * item.unitPrice - item.discountAmount, 0),
     [items],
   );
 
   const [payments, setPayments] = useState<PaymentLine[]>([{ method: "cash", amount: total }]);
+  const methods = useMemo(
+    () => PAYMENT_METHODS.filter((m) => m.key !== "loyalty" || loyaltyEnabled),
+    [loyaltyEnabled],
+  );
 
   useEffect(() => {
-    if (open) {
-      setPayments([{ method: "cash", amount: total }]);
-    }
+    if (!open) return;
+    // Reset to a single cash line each time the dialog opens for a new total.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPayments([{ method: "cash", amount: total }]);
+    setCreditSale(false);
   }, [open, total]);
 
   const paid = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
@@ -58,8 +67,9 @@ export function PaymentDialog({ open, onClose, items, onSubmit, submitting, cont
   }
 
   async function handleSubmit() {
-    if (remaining > 0.01) return;
-    await onSubmit(payments, contactId);
+    const onCredit = creditSale && Boolean(contactId);
+    if (remaining > 0.01 && !onCredit) return;
+    await onSubmit(payments, contactId, onCredit ? true : undefined);
   }
 
   return (
@@ -71,7 +81,7 @@ export function PaymentDialog({ open, onClose, items, onSubmit, submitting, cont
 
         <div className="space-y-4">
           <div className="flex gap-2">
-            {PAYMENT_METHODS.map(({ key, label, icon: Icon }) => (
+            {methods.map(({ key, label, icon: Icon }) => (
               <Button
                 key={key}
                 variant={payments.some((p) => p.method === key) ? "default" : "outline"}
@@ -121,6 +131,18 @@ export function PaymentDialog({ open, onClose, items, onSubmit, submitting, cont
             ))}
           </div>
 
+          {creditSalesEnabled && contactId && (
+            <Button
+              type="button"
+              variant={creditSale ? "default" : "outline"}
+              size="sm"
+              className="w-full"
+              onClick={() => setCreditSale((v) => !v)}
+            >
+              {creditSale ? "Credit sale selected — balance goes on customer account" : "Sell on credit"}
+            </Button>
+          )}
+
           <div className="rounded-md bg-muted p-3 space-y-1 text-sm">
             <div className="flex justify-between">
               <span>Total</span>
@@ -149,7 +171,7 @@ export function PaymentDialog({ open, onClose, items, onSubmit, submitting, cont
           <Button variant="outline" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={remaining > 0.01 || submitting}>
+          <Button onClick={handleSubmit} disabled={(remaining > 0.01 && !(creditSale && Boolean(contactId))) || submitting}>
             {submitting && <Loader2 className="size-4 mr-2 animate-spin" />}
             Complete Sale
           </Button>

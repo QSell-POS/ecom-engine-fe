@@ -14,6 +14,7 @@ import type {
   UpdatePlanPayload,
 } from "@/lib/api/subscription/types";
 import { createPlanAction, updatePlanAction } from "@/lib/api/subscription/action";
+import { APP_META, type AppId } from "@/lib/api/launcher/types";
 import { ALL_ENTITLEMENT_KEYS, ENTITLEMENT_LABELS } from "./entitlement-config";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +27,7 @@ import { Separator } from "@/components/ui/separator";
 
 const CURRENCIES: PriceCurrency[] = ["NPR", "INR", "USD"];
 const INTERVALS: PriceInterval[] = ["monthly", "yearly"];
+const APP_IDS = Object.keys(APP_META) as AppId[];
 
 type PriceRow = { currency: PriceCurrency; interval: PriceInterval; amount: string; trialDays: string };
 type EntitlementRow = {
@@ -70,6 +72,7 @@ export function PlanForm({ plan }: { plan?: SubscriptionPlan }) {
   const [slug, setSlug] = useState(plan?.slug ?? "");
   const [description, setDescription] = useState(plan?.description ?? "");
   const [status, setStatus] = useState<string>(plan?.status ?? "draft");
+  const [appId, setAppId] = useState<string>(plan?.app ?? "all");
   const [showOnLanding, setShowOnLanding] = useState(plan?.showOnLandingPage ?? false);
   const [isDefault, setIsDefault] = useState(plan?.isDefault ?? false);
   const [sortOrder, setSortOrder] = useState(String(plan?.sortOrder ?? 0));
@@ -140,6 +143,7 @@ export function PlanForm({ plan }: { plan?: SubscriptionPlan }) {
           name,
           description: description || null,
           status: status as "active" | "draft" | "archived",
+          app: appId === "all" ? null : appId,
           showOnLandingPage: showOnLanding,
           isDefault,
           sortOrder: parseInt(sortOrder) || 0,
@@ -153,6 +157,7 @@ export function PlanForm({ plan }: { plan?: SubscriptionPlan }) {
           slug,
           description: description || null,
           status: status as "active" | "draft" | "archived",
+          app: appId === "all" ? null : appId,
           showOnLandingPage: showOnLanding,
           isDefault,
           sortOrder: parseInt(sortOrder) || 0,
@@ -216,6 +221,22 @@ export function PlanForm({ plan }: { plan?: SubscriptionPlan }) {
               <Label>Sort order</Label>
               <Input type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label>App</Label>
+            <Select value={appId} onValueChange={setAppId}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All apps (platform plan)</SelectItem>
+                {APP_IDS.map((id) => (
+                  <SelectItem key={id} value={id}>
+                    {APP_META[id].icon} {APP_META[id].name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-6 pt-2">
             <div className="flex items-center gap-2">

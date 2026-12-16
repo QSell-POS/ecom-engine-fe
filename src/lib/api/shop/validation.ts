@@ -24,6 +24,7 @@ export const ShopLoginSchema = z.object({
 /** A signed delta between -1000 and 1000, never 0. */
 export const CartItemSchema = z.object({
   productId: z.uuid("Product is required"),
+  productVariantId: z.uuid("Variant is invalid").optional(),
   qty: z.coerce
     .number()
     .int()
@@ -53,7 +54,7 @@ export const AddressSchema = z.object({
  */
 export const PlaceOrderSchema = z.object({
   items: z
-    .array(z.object({ productId: z.uuid(), quantity: z.coerce.number().int().positive() }))
+    .array(z.object({ productId: z.uuid(), productVariantId: z.uuid().optional(), quantity: z.coerce.number().int().positive() }))
     .min(1, "Your cart is empty")
     .max(50, "An order can hold 50 lines"),
   addressId: z.uuid("Choose a delivery address"),

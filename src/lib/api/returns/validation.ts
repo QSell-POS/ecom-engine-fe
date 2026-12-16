@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { PAYMENT_METHODS } from "@/lib/api/order/types";
-import { RETURN_TYPES } from "./types";
+import { RETURN_TYPES, SETTLEMENT_TYPES } from "./types";
 
 const optionalNote = z.string().trim().max(2000).optional();
 
 export const ReturnLineSchema = z.object({
   orderItemId: z.string().min(1),
   quantity: z.number().int().min(1).max(1000),
-  replacementProductId: z.string().min(1).optional(),
 });
 
 const RefundFieldsSchema = z.object({
   refundAmount: z.number().min(0).optional(),
+  settlementType: z.enum(SETTLEMENT_TYPES).optional(),
   refundMethod: z.enum(PAYMENT_METHODS).optional(),
   refundReference: z.string().trim().max(255).optional(),
   restock: z.boolean().optional(),

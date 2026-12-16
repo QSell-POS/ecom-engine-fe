@@ -36,7 +36,10 @@ import { CART_TAG, SHOP_ADDRESSES_TAG, SHOP_ORDERS_TAG, WISHLIST_TAG, shopOrderT
 import { AddressSchema, CartItemSchema, PlaceOrderSchema, ShopLoginSchema, ShopRegisterSchema } from "./validation";
 
 const IdSchema = z.object({ id: z.string().min(1, "An id is required") });
-const ProductSchema = z.object({ productId: z.uuid("Product is required") });
+const ProductSchema = z.object({
+  productId: z.uuid("Product is required"),
+  productVariantId: z.uuid().optional(),
+});
 
 export const shopLoginAction = actionClient.inputSchema(ShopLoginSchema).action(async ({ parsedInput }) => {
   const { customer, accessToken } = await loginShopCustomer(parsedInput);
@@ -91,7 +94,7 @@ export const changeCartItemAction = customerActionClient.inputSchema(CartItemSch
 });
 
 export const removeFromCartAction = customerActionClient.inputSchema(ProductSchema).action(async ({ parsedInput }) => {
-  const cart = await removeCartItem(parsedInput.productId);
+  const cart = await removeCartItem(parsedInput.productId, parsedInput.productVariantId);
   updateTag(CART_TAG);
   return { cart };
 });
@@ -133,7 +136,7 @@ export const cancelOrderAction = customerActionClient.inputSchema(IdSchema).acti
 
 const OrderReturnsSchema = z.object({ orderId: z.string().min(1) });
 const RequestReturnSchema = OrderReturnsSchema.extend({
-  type: z.enum(["return_refund", "exchange"]),
+  type: z.literal("return_refund"),
   items: z
     .array(z.object({ orderItemId: z.string().min(1), quantity: z.number().int().min(1).max(1000) }))
     .min(1, "Choose at least one item")

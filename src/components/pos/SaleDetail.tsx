@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import type { PosSale } from "@/lib/api/pos/types";
-import { voidSaleAction } from "@/lib/api/pos/action";
+import { markPosSalePrintedAction, voidSaleAction } from "@/lib/api/pos/action";
+import { Receipt } from "./checkout/receipt";
 
 interface SaleDetailProps {
   sale: PosSale;
@@ -19,6 +21,7 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
   const router = useRouter();
   const [sale, setSale] = useState(initialSale);
   const [voiding, setVoiding] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const total = Number(sale.taxableAmount) + Number(sale.vatAmount) + Number(sale.exemptAmount) + Number(sale.zeroRatedAmount);
   const isVoided = !!sale.voidedAt;
@@ -33,9 +36,10 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
         return;
       }
       toast.success("Sale voided");
+      setSale((current) => ({ ...current, voidedAt: new Date().toISOString() }));
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message ?? "Failed to void sale");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to void sale");
     } finally {
       setVoiding(false);
     }
@@ -93,6 +97,7 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Product</TableHead>
+                  <TableHead>SKU / Barcode</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
                   <TableHead className="text-right">Unit Price</TableHead>
                   <TableHead className="text-right">Discount</TableHead>
@@ -100,11 +105,25 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sale.items.map((item: any, i: number) => {
+                {sale.items.map((item) => {
                   const lineTotal = Number(item.quantity) * Number(item.unitPrice) - Number(item.discountAmount || 0);
+                  const attributes = item.attributes
+                    ? Object.entries(item.attributes).map(([k, v]) => `${k}: ${v}`).join(", ")
+                    : "";
                   return (
-                    <TableRow key={item.id ?? i}>
-                      <TableCell className="font-medium">{item.productName ?? item.productId}</TableCell>
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">
+                        <div>{item.productName || item.productId}</div>
+                        {(item.variantName || attributes) && (
+                          <div className="text-xs text-muted-foreground">
+                            {item.variantName ?? attributes}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {item.productSku && <div>SKU: {item.productSku}</div>}
+                        {item.productBarcode && <div>Barcode: {item.productBarcode}</div>}
+                      </TableCell>
                       <TableCell className="text-right">{item.quantity}</TableCell>
                       <TableCell className="text-right">Rs. {Number(item.unitPrice).toFixed(2)}</TableCell>
                       <TableCell className="text-right">
@@ -126,10 +145,13 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
             <CardTitle className="text-base">Payment Breakdown</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {sale.payments.map((p: any, i: number) => (
-              <div key={i} className="flex justify-between">
-                <span className="capitalize">{p.method?.replace(/_/g, " ") ?? "Payment"}</span>
-                <span className="font-medium">Rs. {Number(p.amount).toFixed(2)}</span>
+            {sale.payments.map((payment) => (
+              <div key={payment.id} className="flex justify-between">
+                <span className="capitalize">
+                  {payment.method.replace(/_/g, " ")}
+                  {payment.status && payment.status !== "completed" ? ` (${payment.status})` : ""}
+                </span>
+                <span className="font-medium">Rs. {Number(payment.amount).toFixed(2)}</span>
               </div>
             ))}
           </CardContent>
@@ -177,7 +199,7 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
       )}
 
       <div className="flex gap-2">
-        <Button variant="outline" onClick={() => window.print()}>
+        <Button variant="outline" onClick={() => setReceiptOpen(true)}>
           <Printer className="size-4 mr-2" /> Print Receipt
         </Button>
         {!isVoided && (
@@ -187,6 +209,23 @@ export function SaleDetail({ sale: initialSale }: SaleDetailProps) {
           </Button>
         )}
       </div>
+
+      <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
+        <DialogContent className="max-h-[90vh] max-w-md overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Receipt {sale.billNumber ? `#${sale.billNumber}` : ""}</DialogTitle>
+          </DialogHeader>
+          <Receipt
+            sale={sale}
+            businessName="EcomEngine"
+            showReprint={sale.printCount > 0}
+            onBeforePrint={async () => {
+              const result = await markPosSalePrintedAction({ id: sale.id });
+              if (result?.data?.sale) setSale(result.data.sale);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

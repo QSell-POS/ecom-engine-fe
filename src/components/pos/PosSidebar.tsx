@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { POS_ROUTES } from "@/lib/api/pos/constants";
+import { useFeatureToggle } from "@/hooks/use-feature-toggle";
 
 const NAV_ITEMS = [
   { label: "Register", href: POS_ROUTES.register, icon: ShoppingCart },
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
 
 export function PosSidebar({ tenant }: { tenant: { name: string } }) {
   const pathname = usePathname();
+  const registerSessions = useFeatureToggle("register_sessions");
 
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r bg-background">
@@ -39,7 +41,7 @@ export function PosSidebar({ tenant }: { tenant: { name: string } }) {
         <span className="font-semibold text-sm truncate">{tenant.name} — POS</span>
       </div>
       <nav className="flex-1 overflow-auto px-2 py-2 space-y-0.5">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => item.href !== POS_ROUTES.shift || registerSessions).map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link

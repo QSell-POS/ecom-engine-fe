@@ -50,6 +50,8 @@ export type OrderItem = {
   productNameSnapshot: string;
   productSkuSnapshot?: string | null;
   attributesSnapshot?: Record<string, string> | null;
+  productVariantId?: string | null;
+  variantNameSnapshot?: string | null;
   /** Number when freshly computed, decimal string when read back. */
   priceSnapshot: Decimal | number;
   discountAmount?: Decimal | number;

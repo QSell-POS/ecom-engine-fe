@@ -33,7 +33,7 @@ const demoReturns = new Map<string, StoreReturn[]>();
 export const DEMO_CUSTOMER = { email: "demo@example.com", password: "demo1234" };
 
 type StoredUser = { customer: Customer; password: string; addresses: Address[]; orders: Order[] };
-type StoredCartLine = { productId: string; quantity: number };
+type StoredCartLine = { productId: string; variantId?: string; quantity: number };
 type State = {
   version: number;
   users: StoredUser[];
@@ -44,7 +44,7 @@ type State = {
   reviews: Review[];
 };
 
-const VERSION = 2;
+const VERSION = 3;
 const LATENCY_MS = 220;
 const memory = new Map<string, string>();
 
@@ -55,12 +55,16 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISO
 
 const EMPTY_ADDRESS: AddressInput = { region: "", city: "", area: "", buildingStreet: "", address: "", landmark: "", postalCode: "", phone: "", label: "HOME" };
 
-function lineFor(product: Product, quantity: number): CartLine | null {
-  const variant = product.variants[0];
+function lineFor(product: Product, quantity: number, variantId?: string): CartLine | null {
+  const variant = (variantId ? product.variants.find((v) => v.id === variantId) : undefined) ?? product.variants[0];
   if (!variant) return null;
+  const isRealVariant = variant.id !== product.id;
   return {
-    id: product.id,
+    id: `${product.id}:${variant.id}`,
     productId: product.id,
+    variantId: isRealVariant ? variant.id : undefined,
+    variantName: variant.title !== product.name ? variant.title : undefined,
+    sku: variant.sku,
     slug: product.slug,
     name: product.name,
     image: product.images[0],
@@ -72,7 +76,7 @@ function lineFor(product: Product, quantity: number): CartLine | null {
 }
 
 function toOrderLine(line: CartLine): OrderLine {
-  return { id: uid("ol"), productId: line.productId, name: line.name, sku: "", quantity: line.quantity, price: line.price };
+  return { id: uid("ol"), productId: line.productId, name: line.name, variantName: line.variantName ?? null, sku: line.sku ?? "", quantity: line.quantity, price: line.price };
 }
 
 function seed(products: Product[], checkout: StoreProfile["checkout"]): State {
@@ -180,7 +184,7 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
     const lines = state.cart
       .map((stored) => {
         const product = byId(stored.productId);
-        return product ? lineFor(product, stored.quantity) : null;
+        return product ? lineFor(product, stored.quantity, stored.variantId) : null;
       })
       .filter((line): line is CartLine => line !== null);
     return {
@@ -214,39 +218,42 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
       return { valid: false as const, error: "This discount code is not valid" };
     },
 
-    async addToCart({ productId, quantity }) {
+    async addToCart({ productId, productVariantId, quantity }) {
       await wait();
       return update((state) => {
         const product = byId(productId);
         if (!product) throw new StorefrontError("This product is no longer available.", 404);
-        const variant = product.variants[0];
-        const existing = state.cart.find((line) => line.productId === productId);
+        const variant = (productVariantId ? product.variants.find((v) => v.id === productVariantId) : undefined) ?? product.variants[0];
+        const variantId = variant && variant.id !== product.id ? variant.id : undefined;
+        const existing = state.cart.find((line) => line.productId === productId && line.variantId === variantId);
         const next = (existing?.quantity ?? 0) + quantity;
         if (!variant || variant.inventory <= 0) throw new StorefrontError("Sorry, this is out of stock.", 409);
         if (next > variant.inventory) throw new StorefrontError(`Only ${variant.inventory} left in stock.`, 409);
         if (existing) existing.quantity = next;
-        else state.cart.push({ productId, quantity });
+        else state.cart.push({ productId, variantId, quantity });
         return buildCart(state);
       });
     },
 
-    async updateCartLine(productId, quantity) {
+    async updateCartLine(productId, productVariantId, quantity) {
       await wait();
       return update((state) => {
-        const line = state.cart.find((l) => l.productId === productId);
+        const line = state.cart.find((l) => l.productId === productId && l.variantId === productVariantId);
         if (!line) return buildCart(state);
-        const max = byId(productId)?.variants[0]?.inventory ?? 0;
+        const product = byId(productId);
+        const variant = product?.variants.find((v) => v.id === productVariantId) ?? product?.variants[0];
+        const max = variant?.inventory ?? 0;
         if (quantity > max) throw new StorefrontError(`Only ${max} left in stock.`, 409);
-        if (quantity <= 0) state.cart = state.cart.filter((l) => l.productId !== productId);
+        if (quantity <= 0) state.cart = state.cart.filter((l) => l !== line);
         else line.quantity = quantity;
         return buildCart(state);
       });
     },
 
-    async removeCartLine(productId) {
+    async removeCartLine(productId, productVariantId) {
       await wait();
       return update((state) => {
-        state.cart = state.cart.filter((l) => l.productId !== productId);
+        state.cart = state.cart.filter((l) => !(l.productId === productId && l.variantId === productVariantId));
         return buildCart(state);
       });
     },
@@ -350,9 +357,9 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
         if (!address) throw new StorefrontError("Choose a delivery address.", 400);
 
         const lines = items
-          .map(({ productId, quantity }) => {
+          .map(({ productId, productVariantId, quantity }) => {
             const product = byId(productId);
-            return product ? lineFor(product, quantity) : null;
+            return product ? lineFor(product, quantity, productVariantId) : null;
           })
           .filter((l): l is CartLine => l !== null);
         if (lines.length === 0) throw new StorefrontError("Your bag is empty.", 409);
@@ -378,7 +385,9 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
           shippingRegion: address.region,
         };
         user.orders.push(order);
-        state.cart = state.cart.filter((line) => !items.some((i) => i.productId === line.productId));
+        state.cart = state.cart.filter(
+          (line) => !items.some((i) => i.productId === line.productId && i.productVariantId === line.variantId),
+        );
         return order;
       });
     },
@@ -421,14 +430,16 @@ export function createMockCustomerApi(options: { storeKey: string; vertical: Ver
         reason: input.reason,
         note: input.note ?? null,
         storeNote: null,
-        lines: input.items.map((item) => ({
-          orderLineId: item.orderLineId,
-          name: order.lines.find((line) => line.id === item.orderLineId)?.name ?? "Item",
-          quantity: item.quantity,
-          replacementName: input.type === "exchange" ? (order.lines.find((line) => line.id === item.orderLineId)?.name ?? null) : null,
-        })),
+        lines: input.items.map((item) => {
+          const orderLine = order.lines.find((line) => line.id === item.orderLineId);
+          return {
+            orderLineId: item.orderLineId,
+            name: orderLine?.name ?? "Item",
+            variantName: orderLine?.variantName ?? null,
+            quantity: item.quantity,
+          };
+        }),
         refundAmount: 0,
-        amountDue: 0,
         createdAt: new Date().toISOString(),
         completedAt: null,
       };

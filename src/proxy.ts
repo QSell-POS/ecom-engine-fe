@@ -47,6 +47,7 @@ const PROTECTED = [
   "/themes",
   "/editor",
   "/settings",
+  "/marketplace",
 ];
 
 const AUTH_PAGES = ["/login", "/register"];

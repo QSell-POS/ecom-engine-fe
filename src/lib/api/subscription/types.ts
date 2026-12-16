@@ -29,6 +29,8 @@ export type SubscriptionPlan = {
   slug: string;
   description: string | null;
   status: PlanStatus;
+  /** The app this plan covers, or null for a platform-wide plan. */
+  app: string | null;
   showOnLandingPage: boolean;
   isDefault: boolean;
   sortOrder: number;
@@ -86,6 +88,7 @@ export type CreatePlanPayload = {
   slug: string;
   description?: string | null;
   status?: PlanStatus;
+  app?: string | null;
   showOnLandingPage?: boolean;
   isDefault?: boolean;
   sortOrder?: number;

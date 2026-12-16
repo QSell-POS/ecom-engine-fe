@@ -71,6 +71,7 @@ export function CartView() {
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 space-y-1">
                       <StoreLink href={`/products/${line.slug}`} className="font-medium hover:opacity-70">{line.name}</StoreLink>
+                      {line.variantName && <p className="text-xs text-(--sf-muted)">{line.variantName}</p>}
                       <Price price={line.price} compareAtPrice={line.compareAtPrice} size="sm" className="text-(--sf-muted)" />
                     </div>
                     <p className="font-medium tabular-nums">{formatMoney(line.price * line.quantity, currency)}</p>
