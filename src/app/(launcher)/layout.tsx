@@ -1,8 +1,16 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Store } from "lucide-react";
+import { Building2, ChevronDown, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/global/notification-bell";
 import { LauncherUserMenu } from "@/components/launcher/launcher-user-menu";
 import { getOwnerToken, getTenantSummary } from "@/lib/api/session";
@@ -11,6 +19,8 @@ import { ROUTES } from "@/lib/constants/routes";
 export default async function LauncherLayout({ children }: { children: React.ReactNode }) {
   const [token, tenant] = await Promise.all([getOwnerToken(), getTenantSummary()]);
   if (!token) redirect(ROUTES.login);
+
+  const orgInitial = (tenant?.name ?? "O").trim().charAt(0).toUpperCase();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -22,9 +32,33 @@ export default async function LauncherLayout({ children }: { children: React.Rea
             </span>
             <span className="text-sm font-semibold tracking-tight">EcomEngine</span>
           </Link>
-          {tenant?.name && (
-            <span className="hidden border-l pl-4 text-sm text-muted-foreground sm:inline">{tenant.name}</span>
-          )}
+
+          {/* Org switcher */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="ml-2 gap-2">
+                <span className="flex size-5 items-center justify-center rounded bg-muted text-[11px] font-semibold">
+                  {orgInitial}
+                </span>
+                <span className="hidden max-w-32 truncate text-sm sm:inline">{tenant?.name ?? "Organization"}</span>
+                <ChevronDown className="size-3.5 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel className="text-xs text-muted-foreground">Current organization</DropdownMenuLabel>
+              <DropdownMenuItem disabled>
+                <Building2 className="mr-2 size-4" />
+                {tenant?.name ?? "Organization"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href={ROUTES.login}>
+                  <Building2 className="mr-2 size-4" />
+                  Switch organization
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" asChild>
